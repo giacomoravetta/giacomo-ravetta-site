@@ -6,7 +6,10 @@ import svelte from "@astrojs/svelte";
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://giacomoravetta.com",
+  // The address the site is actually served at. Canonical links, hreflang, the sitemap and
+  // the structured data are all built from it, so it must be a host that resolves: the
+  // bare domain had no DNS record (2026-11-30) and Google filed every page as a duplicate.
+  site: "https://www.giacomoravetta.com",
   // Every page is prerendered and nothing uses sessions, so the Cloudflare adapter
   // must not add its SESSION KV binding (the deploy fails without a namespace id).
   output: "static",

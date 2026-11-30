@@ -1,0 +1,10 @@
+# Pages that no longer exist (the Designer / Developer split became four services).
+# Permanent redirects so old links and search results land on the Services page.
+/services/designer /services/ 301
+/services/designer/ /services/ 301
+/services/developer /services/ 301
+/services/developer/ /services/ 301
+/it/servizi/designer /it/servizi/ 301
+/it/servizi/designer/ /it/servizi/ 301
+/it/servizi/sviluppatore /it/servizi/ 301
+/it/servizi/sviluppatore/ /it/servizi/ 301
