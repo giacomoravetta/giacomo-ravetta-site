@@ -20,9 +20,16 @@ export const routes = {
   automation: { en: "services/automation", it: "servizi/automazione" },
   dataviz: { en: "services/data-visualization", it: "servizi/visualizzazione-dati" },
   cv: { en: "cv", it: "cv" },
+  contact: { en: "contact", it: "contatto" },
 } as const;
 
 export type RouteKey = keyof typeof routes;
+
+/**
+ * Pages reachable only by their address (the contact page an NFC tag points to):
+ * no menu link, left out of the sitemap and marked noindex by BaseLayout.
+ */
+export const hiddenRoutes: readonly RouteKey[] = ["contact"];
 
 export const ui = {
   en: {
@@ -92,6 +99,14 @@ export const ui = {
     "services.more": "See the service",
     "services.back": "All services",
     "services.cta": "Get in touch",
+
+    "contact.title": "Contact",
+    "contact.save": "Save contact",
+    "contact.save.hint": "Adds my details to your address book.",
+    "contact.email": "Write me an email",
+    "contact.site": "Visit the website",
+    "contact.photo.alt": "Portrait of Giacomo Ravetta",
+    "contact.country": "Italy",
 
     "footer.place": "Saronno (VA), Italy",
     "footer.rights": "All rights reserved.",
@@ -164,6 +179,14 @@ export const ui = {
     "services.more": "Vedi il servizio",
     "services.back": "Tutti i servizi",
     "services.cta": "Contattami",
+
+    "contact.title": "Contatto",
+    "contact.save": "Salva contatto",
+    "contact.save.hint": "Aggiunge i miei dati alla tua rubrica.",
+    "contact.email": "Scrivimi un'email",
+    "contact.site": "Visita il sito",
+    "contact.photo.alt": "Ritratto di Giacomo Ravetta",
+    "contact.country": "Italia",
 
     "footer.place": "Saronno (VA)",
     "footer.rights": "Tutti i diritti riservati.",

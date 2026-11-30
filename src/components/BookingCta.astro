@@ -8,6 +8,7 @@
 import type { Lang } from "../i18n/ui";
 import { useTranslations } from "../i18n/utils";
 import PixelFigure from "./PixelFigure.astro";
+import { contact } from "../lib/contact";
 
 interface Props {
   lang: Lang;
@@ -15,7 +16,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-const bookingUrl = "https://calendar.proton.me/bookings#daaPcyN6Ut_2TBgd6F6BGCnV_fBUb4hJ5FMHnrc-e5I=";
+const { bookingUrl } = contact;
 ---
 
 <section

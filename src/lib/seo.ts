@@ -11,20 +11,17 @@ import { languages, type Lang, type RouteKey } from "../i18n/ui";
 import { localizedPath, useTranslations } from "../i18n/utils";
 import { serviceIds, services } from "../i18n/services";
 import { projects } from "../i18n/work";
+import { contact, jobTitle } from "./contact";
 
-const JOB_TITLE: Record<Lang, string> = {
-  en: "Web designer and developer",
-  it: "Web designer e sviluppatore",
-};
 /** My public profiles, so search engines can tie them to this site. */
-const PROFILES = ["https://github.com/giacomoravetta", "https://www.linkedin.com/in/giacomo-ravetta-2876631a7"];
+const PROFILES = [contact.github, contact.linkedin];
 /** Where I am based (town only; no street address or phone number is published). */
 const PLACE = {
   "@type": "PostalAddress",
-  addressLocality: "Saronno",
-  addressRegion: "VA",
-  postalCode: "21047",
-  addressCountry: "IT",
+  addressLocality: contact.place.locality,
+  addressRegion: contact.place.region,
+  postalCode: contact.place.postalCode,
+  addressCountry: contact.place.country,
 };
 const AREA = { "@type": "City", name: "Saronno" };
 
@@ -60,7 +57,7 @@ export function structuredData({ lang, route, site, title, description, portrait
       name: t("site.name"),
       url: abs("/"),
       image: abs(portrait),
-      jobTitle: JOB_TITLE[lang],
+      jobTitle: jobTitle[lang],
       knowsLanguage: Object.keys(languages),
       sameAs: PROFILES,
       address: PLACE,

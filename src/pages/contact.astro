@@ -1,0 +1,101 @@
+---
+/**
+ * Contact: the page an NFC tag points to. Made for a phone held in one hand: portrait,
+ * name, what I do, one big button that saves my details to the address book (the vCard
+ * built by `src/lib/vcard.ts`), then the other ways to reach me.
+ * Hidden: no menu link, not in the sitemap, noindex (`hiddenRoutes` in ui.ts).
+ * The portrait is the plain photograph (no effects), cropped square.
+ */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import photo from "../assets/contact-photo.jpg";
+import { defaultLang } from "../i18n/ui";
+import { getLangFromUrl, localizedPath, useTranslations } from "../i18n/utils";
+import { contact, vcardFile } from "../lib/contact";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+const vcard = `${lang === defaultLang ? "" : `/${lang}`}/${vcardFile}`;
+
+const links = [
+  { href: contact.bookingUrl, label: t("home.cta.button"), external: true },
+  { href: `mailto:${contact.email}`, label: t("contact.email"), external: false },
+  { href: localizedPath("home", lang), label: t("contact.site"), external: false },
+  { href: contact.linkedin, label: "LinkedIn", external: true },
+  { href: contact.github, label: "GitHub", external: true },
+];
+---
+
+<BaseLayout title={t("contact.title")}>
+  <section class="mx-auto flex max-w-md flex-col items-center gap-6 text-center">
+    <img
+      src={photo.src}
+      width={photo.width}
+      height={photo.height}
+      alt={t("contact.photo.alt")}
+      class="portrait"
+      loading="eager"
+      decoding="async"
+    />
+    <div class="flex flex-col gap-2">
+      <h1 class="font-terminal text-5xl leading-none tracking-tight sm:text-6xl">{t("site.name")}</h1>
+      <p class="text-lg text-balance">{t("site.tagline")}</p>
+      <p class="font-terminal text-sm text-muted">{t("footer.place")}</p>
+    </div>
+
+    <div class="flex w-full flex-col gap-2">
+      <!-- No download attribute: an iPhone then opens the card straight in its "Add contact" sheet. -->
+      <a href={vcard} type="text/vcard" class="save border-2 border-foreground px-6 py-5 text-2xl font-semibold">
+        {t("contact.save")} <span aria-hidden="true">↓</span>
+      </a>
+      <p class="text-sm text-muted">{t("contact.save.hint")}</p>
+    </div>
+
+    <ul class="flex w-full flex-col gap-3">
+      {
+        links.map(({ href, label, external }) => (
+          <li>
+            <a
+              href={href}
+              class="row flex items-center justify-between border-2 border-foreground px-5 py-4 text-lg font-medium"
+              {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+              {label} <span aria-hidden="true">{external ? "↗" : "→"}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  /* The plain photograph in the site's frame. */
+  .portrait {
+    display: block;
+    width: 11rem;
+    height: 11rem;
+    border: 2px solid var(--color-foreground);
+    box-shadow: 6px 6px 0 var(--color-foreground);
+  }
+  /* 1-bit: states switch, they do not fade. */
+  .save {
+    background: var(--color-foreground);
+    color: var(--color-background);
+    box-shadow: 4px 4px 0 var(--color-foreground);
+  }
+  .save:hover,
+  .save:focus-visible,
+  .row:hover,
+  .row:focus-visible {
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+  .row {
+    background: var(--color-background);
+  }
+  .row:hover,
+  .row:focus-visible {
+    background: var(--color-foreground);
+    color: var(--color-background);
+  }
+</style>

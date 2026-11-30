@@ -1,17 +1,19 @@
 /**
  * sitemap.xml, built at build time from the route table: every page in every language,
- * each with its hreflang alternates (and x-default = the default language), as Google
+ * (but the hidden ones, `hiddenRoutes`), each with its hreflang alternates (and x-default = the default language), as Google
  * asks for multilingual sites. No package needed for a site this size.
  */
 import type { APIRoute } from "astro";
-import { defaultLang, languages, routes, type Lang, type RouteKey } from "../i18n/ui";
+import { defaultLang, hiddenRoutes, languages, routes, type Lang, type RouteKey } from "../i18n/ui";
 import { localizedPath } from "../i18n/utils";
 
 export const GET: APIRoute = ({ site }) => {
   const origin = site ?? new URL("http://localhost:4321");
   const langs = Object.keys(languages) as Lang[];
   const abs = (route: RouteKey, lang: Lang) => new URL(localizedPath(route, lang), origin).href;
-  const urls = (Object.keys(routes) as RouteKey[]).flatMap((route) =>
+  const urls = (Object.keys(routes) as RouteKey[])
+    .filter((route) => !hiddenRoutes.includes(route))
+    .flatMap((route) =>
     langs.map((lang) =>
       [
         "  <url>",

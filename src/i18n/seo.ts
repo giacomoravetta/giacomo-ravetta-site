@@ -53,6 +53,10 @@ export const seo: Record<Lang, Record<RouteKey, { title: string; description: st
       title: "Curriculum vitae — Giacomo Ravetta",
       description: "Curriculum vitae of Giacomo Ravetta: experience, education and the tools I work with.",
     },
+    contact: {
+      title: "Contact — Giacomo Ravetta",
+      description: "Save Giacomo Ravetta's contact details to your address book, write to him or book a meeting.",
+    },
   },
   it: {
     home: {
@@ -98,6 +102,10 @@ export const seo: Record<Lang, Record<RouteKey, { title: string; description: st
     cv: {
       title: "Curriculum vitae — Giacomo Ravetta",
       description: "Curriculum vitae di Giacomo Ravetta: esperienze, formazione e strumenti con cui lavoro.",
+    },
+    contact: {
+      title: "Contatto — Giacomo Ravetta",
+      description: "Salva i contatti di Giacomo Ravetta nella tua rubrica, scrivigli o prenota un incontro.",
     },
   },
 };

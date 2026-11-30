@@ -1,0 +1,8 @@
+# The downloadable contact card: served as a vCard so phones open it in the address book,
+# and kept out of search results (the contact page that links to it is hidden too).
+/giacomo-ravetta.vcf
+  Content-Type: text/vcard; charset=utf-8
+  X-Robots-Tag: noindex
+/it/giacomo-ravetta.vcf
+  Content-Type: text/vcard; charset=utf-8
+  X-Robots-Tag: noindex
