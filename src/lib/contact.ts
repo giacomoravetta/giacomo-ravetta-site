@@ -11,7 +11,7 @@ export const contact = {
   familyName: "Ravetta",
   email: "info@giacomoravetta.com",
   /** Meeting booking page (Proton Calendar). */
-  bookingUrl: "https://calendar.proton.me/bookings#daaPcyN6Ut_2TBgd6F6BGCnV_fBUb4hJ5FMHnrc-e5I=",
+  bookingUrl: "https://calendar.proton.me/bookings#2OP4yz_Zg2FLqwGcfbzuIdekE_pUTKgLwRNH6LNN4kc=",
   github: "https://github.com/giacomoravetta",
   linkedin: "https://www.linkedin.com/in/giacomo-ravetta-2876631a7",
   /** Town only: no street address is published. */
