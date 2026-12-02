@@ -1,0 +1,119 @@
+---
+/**
+ * Colour wash behind every page: a few large soft blobs of yellow and orange wandering over the
+ * yellow, so the page is not one flat field, with a fine grain on top.
+ * CSS only. Each blob is a radial gradient fading to transparent (no blur filter) and only
+ * its transform is animated, so the browser moves it without repainting. The grain is one
+ * small SVG noise tile, still. Reduced motion: the blobs stand still. Not printed.
+ * Colours and strengths are the custom properties at the top of the style block.
+ */
+---
+
+<div class="colour-bg" aria-hidden="true">
+  <span class="blob blob-a"></span>
+  <span class="blob blob-b"></span>
+  <span class="blob blob-c"></span>
+  <span class="blob blob-d"></span>
+  <span class="grain"></span>
+</div>
+
+<style>
+  .colour-bg {
+    /* Yellow to orange only: a pale yellow that lightens, an amber and two oranges that warm. */
+    --blob-pale: #fff4c2;
+    --blob-amber: #ffb92e;
+    --blob-orange: #ff8f3a;
+    --blob-deep: #ff7426;
+    --blob-strength: 0.9;
+    --grain-strength: 0.22;
+
+    position: fixed;
+    inset: 0;
+    z-index: -20;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  /* Each blob wanders round a loop of its own (four stops, its own length), so the
+     colours visibly travel across the page and never line up the same way twice. */
+  .blob {
+    position: absolute;
+    width: 75vmax;
+    height: 75vmax;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--c) 0%, color-mix(in oklab, var(--c) 55%, transparent) 45%, transparent 100%);
+    opacity: var(--blob-strength);
+    will-change: transform;
+    animation: var(--path) var(--d) ease-in-out infinite;
+  }
+  .blob-a {
+    --c: var(--blob-pale);
+    --d: 14s;
+    --path: wander-a;
+    top: -25vmax;
+    left: -20vmax;
+  }
+  .blob-b {
+    --c: var(--blob-orange);
+    --d: 18s;
+    --path: wander-b;
+    top: -20vmax;
+    right: -25vmax;
+  }
+  .blob-c {
+    --c: var(--blob-deep);
+    --d: 16s;
+    --path: wander-c;
+    bottom: -30vmax;
+    left: -20vmax;
+  }
+  .blob-d {
+    --c: var(--blob-amber);
+    --d: 21s;
+    --path: wander-d;
+    right: -20vmax;
+    bottom: -25vmax;
+  }
+  @keyframes wander-a {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(45vw, 10vh, 0) scale(1.25); }
+    50% { transform: translate3d(60vw, 55vh, 0) scale(0.9); }
+    75% { transform: translate3d(10vw, 45vh, 0) scale(1.15); }
+  }
+  @keyframes wander-b {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(-20vw, 45vh, 0) scale(0.85); }
+    50% { transform: translate3d(-60vw, 30vh, 0) scale(1.2); }
+    75% { transform: translate3d(-35vw, -5vh, 0) scale(1); }
+  }
+  @keyframes wander-c {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(30vw, -40vh, 0) scale(1.2); }
+    50% { transform: translate3d(65vw, -15vh, 0) scale(0.85); }
+    75% { transform: translate3d(35vw, 5vh, 0) scale(1.1); }
+  }
+  @keyframes wander-d {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(-45vw, -10vh, 0) scale(1.15); }
+    50% { transform: translate3d(-55vw, -50vh, 0) scale(1.3); }
+    75% { transform: translate3d(-10vw, -40vh, 0) scale(0.9); }
+  }
+  /* Grain: fractal noise in black, blended softly over the colours. */
+  .grain {
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+    opacity: var(--grain-strength);
+    mix-blend-mode: soft-light;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .blob {
+      animation: none;
+    }
+  }
+  @media print {
+    .colour-bg {
+      display: none;
+    }
+  }
+</style>

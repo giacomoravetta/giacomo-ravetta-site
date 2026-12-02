@@ -30,7 +30,7 @@ import PixelFigure from "./PixelFigure.astro";
   button that opens a full-screen menu (nav + language switcher).
 -->
 <header
-  class="site-header glass fixed inset-x-3 top-3 z-50 rounded-lg md:sticky md:inset-x-auto md:top-4 md:mx-auto md:mt-4 md:w-[min(76dvw,72rem)]"
+  class="site-header glass fixed inset-x-3 top-3 z-50 md:sticky md:inset-x-auto md:top-4 md:mx-auto md:mt-4 md:w-[min(76dvw,72rem)]"
   data-header
 >
   <div class="flex w-full items-center justify-between gap-4 px-6 py-5 md:gap-8 md:px-8 md:py-6">
@@ -136,6 +136,11 @@ import PixelFigure from "./PixelFigure.astro";
 </div>
 
 <style>
+  /* The bar keeps its outline and hard shadow but has no fill: the colour wash shows
+     through (Giacomo, 2026-12-02). The full-screen phone menu below stays solid. */
+  .site-header {
+    background: transparent;
+  }
   .mobile-menu {
     background: var(--color-background);
   }

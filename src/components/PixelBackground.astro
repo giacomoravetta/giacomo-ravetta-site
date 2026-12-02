@@ -4,7 +4,7 @@
  * page but Home (which has its own figures). Text pages get a band along the bottom
  * (tubes on Services, rings on About, arches on the CV; Work has a figure per card instead); a service
  * subpage gets its own figure in the bottom-right corner.
- * Drawn in a darker yellow, not black, so the text that scrolls over it stays readable.
+ * Drawn in faint see-through ink, not black, so the text that scrolls over it stays readable.
  * Not printed.
  */
 import type { RouteKey } from "../i18n/ui";
@@ -43,7 +43,8 @@ const corner = figure === route; // a service subpage: its own figure, in the co
     position: fixed;
     z-index: -10;
     pointer-events: none;
-    color: color-mix(in oklab, var(--color-foreground) 16%, var(--color-background));
+    /* Ink at 16%, see-through, so it darkens whatever colour of the wash is behind it. */
+    color: color-mix(in oklab, var(--color-foreground) 16%, transparent);
   }
   .pixel-bg-band {
     inset: auto 0 0 0;
