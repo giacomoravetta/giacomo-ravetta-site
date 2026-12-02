@@ -14,6 +14,9 @@
  * that bends up and down (the tail stroke, an arched back) and sideways (a turn), and the
  * two side fins.
  *
+ * The eye is drawn in the fragment shader (a pupil in a pale ring at a fixed place on the
+ * head): it only shows when a whale is large enough and turned on its side.
+ *
  * The look: light and shade in four flat tones, each a regular dither pattern (none,
  * sparse, checker, nearly solid), inside a solid outline one pixel wide. The outline is
  * the silhouette drawn first, shifted one pixel each way, under the whale.
@@ -58,6 +61,10 @@ export interface DrawOptions {
   ink: number;
   /** Fill the whole silhouette, outline included, no shading (shadow; covering what is behind). */
   flat?: boolean;
+  /** Grade the shading smoothly, not in four flat tones: for a whale seen close up at a fine grain. */
+  smooth?: boolean;
+  /** Width of the outline in grid pixels (default 1). */
+  outline?: number;
 }
 
 export interface WhaleRenderer {
@@ -81,8 +88,10 @@ uniform vec2 uShift;
 uniform float uLift;
 varying vec3 vNormal;
 varying float vHeight;
+varying vec3 vModel;
 
 void main() {
+  vModel = aPos;
   // Model: z along the body (snout +1, flukes -1), y up, x across. Each vertex follows
   // two joints.
   mat4 a = uJoint[int(aSkin.x)];
@@ -105,8 +114,16 @@ uniform vec3 uColour;
 uniform float uInk;
 uniform float uMode;   // 0 shaded, 1 flat
 uniform float uSide;   // -1 under water, +1 in the air
+uniform float uSmooth; // 0 four flat tones, 1 graded
 varying vec3 vNormal;
 varying float vHeight;
+varying vec3 vModel;
+
+// The eye: the mesh has none (it was painted on the model's texture, which is not used),
+// so it is drawn here, on each flank, low on the head behind the corner of the mouth.
+// Place along the body and height (model units: the whale is 2 long), and its radius.
+const vec2 EYE = vec2(0.43, -0.075);
+const float EYE_SIZE = 0.013;
 
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a) { return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -120,11 +137,21 @@ void main() {
   if (uMode > 0.5) { gl_FragColor = on; return; }
 
   vec3 n = normalize(vNormal);
-  // The far side never shows.
-  if (n.z < 0.) discard;
+  // Some faces of the model carry normals that point inwards (the blunt front of the
+  // head): light those as if they faced the viewer. Nothing is skipped for facing away:
+  // the depth test already keeps the far side of the body out of sight, and a skipped
+  // face would let the outline's fill show through as a black patch.
+  if (n.z < 0.) n = -n;
+  // The eye: a dark pupil in a pale ring, so it reads on a dark flank and a light one.
+  float eye = abs(vModel.x) > 0.08 ? distance(vModel.zy, EYE) / EYE_SIZE : 9.;
+  if (eye < 1.) { gl_FragColor = on; return; }
+  if (eye < 1.9) { gl_FragColor = vec4(0.); return; }
   // Light from the upper left, a little towards the viewer; four flat tones.
   float lit = dot(n, normalize(vec3(-0.5, 0.62, 0.6))) * 0.5 + 0.5;
   float tone = lit > 0.86 ? 0. : lit > 0.68 ? 0.27 : lit > 0.47 ? 0.52 : 0.9;
+  // Seen close up and finely, flat tones leave blank flanks and solid black shadows:
+  // there the ink follows the light smoothly instead, never quite none and never solid.
+  if (uSmooth > 0.5) tone = clamp(1.02 - lit * 1.08, 0.07, 0.74);
   // Blank pixels are written too (not skipped), so the outline underneath and whatever
   // part of the body is behind do not show through the pattern.
   gl_FragColor = tone > bayer4(gl_FragCoord.xy) + 0.01 ? on : vec4(0.);
@@ -229,6 +256,7 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
     ink: uniform("uInk"),
     mode: uniform("uMode"),
     side: uniform("uSide"),
+    smooth: uniform("uSmooth"),
   };
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
@@ -257,7 +285,7 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
 
   return {
     canvas,
-    draw(poses, { cols, rows, width, height, colour, side, ink, flat = false }) {
+    draw(poses, { cols, rows, width, height, colour, side, ink, flat = false, smooth = false, outline = 1 }) {
       if (canvas.width !== cols || canvas.height !== rows) {
         canvas.width = cols;
         canvas.height = rows;
@@ -267,6 +295,7 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
       gl.uniform3fv(u.colour, colour);
       gl.uniform1f(u.ink, ink);
       gl.uniform1f(u.side, side === "air" ? 1 : -1);
+      gl.uniform1f(u.smooth, smooth ? 1 : 0);
       const count = () => gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
       for (const pose of poses) {
         skeleton(pose);
@@ -280,8 +309,8 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
         gl.uniform1f(u.mode, 1);
         gl.depthMask(false);
         gl.disable(gl.DEPTH_TEST);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          gl.uniform2f(u.shift, (dx * 2) / cols, (dy * 2) / rows);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].slice(0, outline > 1 ? 8 : 4)) {
+          gl.uniform2f(u.shift, (dx * outline * 2) / cols, (dy * outline * 2) / rows);
           count();
         }
         // The whale itself, in front of the whales before it whatever their depth values.

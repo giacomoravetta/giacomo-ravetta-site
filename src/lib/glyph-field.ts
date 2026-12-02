@@ -6,8 +6,8 @@
  * paler, sparser troughs between them. Only a narrow margin round the slogan is kept clear.
  *
  * Whales swim underneath it: a rigged 3D model of a sperm whale (`whale-model.ts`), seen
- * from above and drawn as 8-bit style pixels (four flat dithered tones inside a solid
- * outline). Its spine bends with each tail stroke and into its turns, its side fins scull.
+ * from above and drawn finely (one whale pixel per CSS pixel): dithered, shaded smoothly
+ * with the light, inside a solid outline, with its eye, at every distance alike. Its spine bends with each tail stroke and into its turns, its side fins scull.
  * Under water they are faint, smaller and fainter the deeper, and each keeps changing
  * depth in its own slow rhythm, tipping its snout up or down as it rises or sounds: at
  * the bottom of the sea it is gone from sight altogether, and comes back. The characters
@@ -124,10 +124,12 @@ function through(k: number, keys: Key[]) {
 // of the water. After the jump the whole pod migrates like that: part of each body above
 // the surface, dark and covering the characters, the rest faint beneath them, rising and
 // dipping a little as it goes.
-const OPENING: { x: number; y: number; size: number; pace: number; phase: number; depth: Key[] }[] = [
+// `phone`: where it starts on a narrow screen, where the course is steep and each whale
+// needs a lane of its own across it to keep clear of the others.
+const OPENING: { x: number; y: number; phone?: { x: number; y: number }; size: number; pace: number; phase: number; depth: Key[] }[] = [
   { x: 0.68, y: 0.82, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1], [9, 0.28], [12.5, -0.1], [22, -0.11]] },
-  { x: 0.14, y: 0.9, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, -0.09], [22, -0.12]] },
-  { x: 0.03, y: 0.68, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.8, -0.1], [22, -0.08]] },
+  { x: 0.14, y: 0.9, phone: { x: 0.02, y: 0.64 }, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, -0.09], [22, -0.12]] },
+  { x: 0.03, y: 0.68, phone: { x: 0.78, y: 0.93 }, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.8, -0.1], [22, -0.08]] },
   { x: 0.3, y: 1, size: 0.68, pace: 2.3, phase: 5.3, depth: [[5.4, 1], [10.6, -0.08], [22, -0.11]] },
 ];
 /** The big whale's size on a phone, where it jumps there (fractions of the hero), and when
@@ -170,6 +172,8 @@ interface Whale {
   /** In the opening: its depth by the clock, and when it is to jump whatever else (-1: not). */
   script?: Key[];
   jumpAt: number;
+  /** How far its heading strays either side of its course (radians). */
+  wander: number;
   /** How quick its tail stroke is beside the usual: small whales beat faster. */
   tempo: number;
   /** Where it is in its tail stroke (radians; it runs faster in a jump). */
@@ -201,7 +205,8 @@ export function initGlyphField(
   const frozen = still || frozenAt !== null || openingAt !== null;
 
   let cell = 24; // CSS pixels
-  let pixel = 4; // a whale's pixel, CSS pixels
+  let pixel = 2; // a drop of spray, CSS pixels
+  let fine = 1; // whale pixels per CSS pixel
   let cols = 0;
   let rows = 0;
   let builtW = 0;
@@ -244,8 +249,11 @@ export function initGlyphField(
     const box = hero.getBoundingClientRect();
     const fontSize = parseFloat(getComputedStyle(quote).fontSize);
     cell = Math.round(Math.min(26, Math.max(16, fontSize * 0.2)));
-    // Two screen pixels: fine enough for the eye, jaw line and fin edges, still plainly pixels.
+    // One whale pixel per CSS pixel: between the chunky 2-pixel whales of before and the
+    // full device resolution tried after them, which Giacomo found a little too fine.
+    // The spray keeps its coarse 2-pixel drops.
     pixel = 2;
+    fine = 1;
     const before = { w: builtW, h: builtH };
     builtW = box.width;
     builtH = box.height;
@@ -325,7 +333,7 @@ export function initGlyphField(
     const course = -Math.atan2(builtH, builtW);
     return OPENING.slice(0, wide ? 4 : 3).map((part, k) => {
       const big = k === 0;
-      const at = big && !wide ? OPENING_JUMP_ON_PHONE : part;
+      const at = wide ? part : big ? OPENING_JUMP_ON_PHONE : (part.phone ?? part);
       return {
         x: builtW * at.x,
         y: builtH * at.y,
@@ -336,6 +344,8 @@ export function initGlyphField(
         depth: part.depth[0][1],
         sinking: 0,
         phase: part.phase,
+        // They hold their course closely, so each stays in its lane and none runs into another.
+        wander: 0.07,
         tempo: 1 / Math.sqrt(part.size),
         beat: 11 + k * 23,
         script: part.depth,
@@ -368,6 +378,7 @@ export function initGlyphField(
       sinking: 0,
       phase: Math.random() * 100,
       beat: Math.random() * 100,
+      wander: 0.28,
       tempo: (0.85 + Math.random() * 0.3) / Math.sqrt(size),
       jumpAt: -1,
       stroke: Math.random() * 6,
@@ -458,7 +469,7 @@ export function initGlyphField(
     const busy = pod.some((whale) => whale.breachStart >= 0);
     const left: number[] = [];
     pod.forEach((whale, index) => {
-      whale.heading = whale.course + Math.sin(t * 0.17 + whale.phase) * 0.28;
+      whale.heading = whale.course + Math.sin(t * 0.17 + whale.phase) * whale.wander;
       const k = leaping(whale, t);
       // Between jumps it keeps changing depth; a jump starts from wherever it was.
       if (whale.breachStart < 0) {
@@ -548,7 +559,7 @@ export function initGlyphField(
     const sway = Math.sin(t * 0.31 + whale.phase) * 0.12;
     const way = whale.phase % 2 < 1 ? 1 : -1;
     // How fast it is turning (the heading's rate of change): the spine curves into it.
-    const turning = Math.cos(t * 0.17 + whale.phase) * 0.28 * 0.17;
+    const turning = Math.cos(t * 0.17 + whale.phase) * whale.wander * 0.17;
     const jumping = k >= 0;
     const drive = jumping ? through(k, [[0, 1], [0.06, 1], [0.12, 1.8], [0.42, 1.8], [0.52, 0.3], [0.82, 0.2], [1, 1]]) : 1;
     // Back arched in the air; the body gives the other way as it hits the water.
@@ -581,12 +592,24 @@ export function initGlyphField(
   /** Draw whales through the model, one side of the water line, and copy them onto the hero pixel for pixel. */
   function render(poses: WhalePose[], side: "water" | "air", inkOfPass: number, { flat = false, alpha = 1 } = {}) {
     if (!model || !poses.length) return;
-    const across = Math.ceil(builtW / pixel);
-    const down = Math.ceil(builtH / pixel);
-    model.draw(poses, { cols: across, rows: down, width: across * pixel, height: down * pixel, colour: inkRgb, side, ink: inkOfPass, flat });
+    const across = Math.ceil(builtW * fine);
+    const down = Math.ceil(builtH * fine);
+    model.draw(poses, {
+      cols: across,
+      rows: down,
+      width: across / fine,
+      height: down / fine,
+      colour: inkRgb,
+      side,
+      ink: inkOfPass,
+      flat,
+      // The full rendering at every distance: graded shading and an outline that keeps its weight.
+      smooth: true,
+      outline: Math.max(1, Math.round(fine * 0.75)),
+    });
     ctx!.globalAlpha = alpha;
     ctx!.imageSmoothingEnabled = false;
-    ctx!.drawImage(model.canvas, 0, 0, across * pixel, down * pixel);
+    ctx!.drawImage(model.canvas, 0, 0, across / fine, down / fine);
     ctx!.globalAlpha = 1;
   }
 
