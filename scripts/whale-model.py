@@ -28,7 +28,7 @@ Output, little-endian:
     uint8   joint a, joint b, weight of b (/ 255), 0 per vertex
     uint16  triangle indices
 
-The FBX is not kept in the repository (raw material lives in the git-ignored footage/).
+The FBX is not kept in the repository.
 """
 import math, struct, sys, zlib
 from pathlib import Path
