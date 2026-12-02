@@ -4,7 +4,7 @@
  * holes in the black, so the colour wash behind the page shows through them (no flat
  * yellow; Giacomo, 2026-12-02). Done with `mix-blend-mode: multiply`: the section is
  * painted white on black and multiplied onto the wash, so white lets the wash through
- * and black stays black. A line, a sentence and a button
+ * and black stays black. A line, a sentence, a button
  * that opens the meeting booking page (Proton Calendar) in a new tab, over pixel waves.
  * Full width and nearly a screen tall. Rendered by `BaseLayout.astro` at the end of every
  * page (a page opts out with `cta={false}`: the contact page). Its text rises in when it
@@ -23,7 +23,7 @@ interface Props {
 
 const { lang, route } = Astro.props;
 const t = useTranslations(lang);
-const { bookingUrl } = contact;
+const { bookingUrl, email } = contact;
 ---
 
 <section
@@ -38,9 +38,15 @@ const { bookingUrl } = contact;
     {t("home.cta.heading")}
   </h2>
   <p class="max-w-xl text-lg lg:text-xl" data-rise>{t("home.cta.body")}</p>
-  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-white px-7 py-4 text-xl font-semibold" data-booking-cta data-rise>
-    {t("home.cta.button")} <span aria-hidden="true">→</span>
-  </a>
+  <!-- Two ways in: book a meeting (the main one, filled) or write an email (outlined). -->
+  <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-4" data-rise>
+    <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-white px-7 py-4 text-xl font-semibold" data-booking-cta>
+      {t("home.cta.button")} <span aria-hidden="true">→</span>
+    </a>
+    <a href={`mailto:${email}`} class="cta-link cta-link-plain border-2 border-white px-7 py-4 text-xl font-semibold" data-email-cta>
+      {t("home.cta.email")}
+    </a>
+  </div>
   <!-- The footer toast (see Footer.astro): in here so its white is see-through too. -->
   <slot />
 </section>
@@ -54,6 +60,11 @@ const { bookingUrl } = contact;
     const details = { source: "shared_cta", route: section.dataset.route };
     window.posthog?.capture("booking_started", details);
     window.posthog?.logger?.info("booking link selected", details);
+  });
+  section?.querySelector("[data-email-cta]")?.addEventListener("click", () => {
+    const details = { source: "shared_cta", route: section.dataset.route };
+    window.posthog?.capture("email_started", details);
+    window.posthog?.logger?.info("email link selected", details);
   });
 
   // The line, the sentence and the button rise in when the section arrives.
@@ -84,5 +95,15 @@ const { bookingUrl } = contact;
   .cta-link:focus-visible {
     background: var(--color-foreground);
     color: #fff;
+  }
+  /* The email button is the reverse: an outline with see-through text, filling on hover. */
+  .cta-link-plain {
+    background: var(--color-foreground);
+    color: #fff;
+  }
+  .cta-link-plain:hover,
+  .cta-link-plain:focus-visible {
+    background: #fff;
+    color: var(--color-foreground);
   }
 </style>

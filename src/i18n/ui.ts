@@ -48,13 +48,14 @@ export const ui = {
     "nav.menu.close": "Close menu",
 
     "home.title": "Home",
-    "home.heading": "Technology that actually helps.",
+    "home.heading": "Technology that actually helps",
     "home.intro":
       "I design and build websites, bring AI into the tools you already use, automate the work that repeats itself and make data readable.",
     "home.services": "Services",
     "home.cta.heading": "Have a project in mind?",
     "home.cta.body": "Pick a time that suits you and tell me about it.",
     "home.cta.button": "Book a meeting",
+    "home.cta.email": "Send an email",
 
     "work.title": "Work",
     "work.heading": "Work",
@@ -126,13 +127,14 @@ export const ui = {
     "nav.menu.close": "Chiudi il menu",
 
     "home.title": "Home",
-    "home.heading": "Tecnologia che aiuta davvero.",
+    "home.heading": "Tecnologia che aiuta davvero",
     "home.intro":
       "Progetto e sviluppo siti web, porto l'AI negli strumenti che usi già, automatizzo il lavoro che si ripete e rendo leggibili i dati.",
     "home.services": "Servizi",
     "home.cta.heading": "Hai un progetto in mente?",
     "home.cta.body": "Scegli un orario che ti è comodo e raccontamelo.",
     "home.cta.button": "Prenota un incontro",
+    "home.cta.email": "Scrivimi un'email",
 
     "work.title": "Lavori",
     "work.heading": "Lavori",

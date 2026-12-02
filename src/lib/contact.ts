@@ -1,8 +1,9 @@
 /**
  * My contact details, in one place: used by the contact page and its downloadable card
  * (`src/lib/vcard.ts`), the booking call to action and the structured data.
- * No phone number, by choice. The email address appears only on the contact page and in
- * the card, both hidden from search engines; it is not in the structured data.
+ * No phone number, by choice. The email address is on the contact page, in the card and,
+ * since 2026-12-02 at Giacomo's request, behind the "Send an email" button of the booking
+ * section on every page; it is not in the structured data.
  */
 import type { Lang } from "../i18n/ui";
 
