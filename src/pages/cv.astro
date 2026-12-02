@@ -126,6 +126,11 @@ const sections = [
     .no-print {
       display: none !important;
     }
+    /* The layout's content column: the page spacing comes from <main> in print. */
+    :global([data-page]) {
+      padding: 0 !important;
+      max-width: none !important;
+    }
     :global(main) {
       padding: 14mm 14mm !important;
       max-width: none !important;

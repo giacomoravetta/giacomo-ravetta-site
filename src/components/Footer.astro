@@ -24,8 +24,11 @@ const year = new Date().getFullYear();
 </footer>
 
 <style>
-  /* Outline and hard shadow only, like the header bar (Giacomo, 2026-12-02). */
+  /* Outline and hard shadow, no fill: the colour wash shows through, and whatever
+     scrolls behind is blurred so the text on top stays readable (Giacomo, 2026-12-02). */
   .site-footer {
     background: transparent;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 </style>

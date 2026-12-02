@@ -4,6 +4,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import PixelBackground from "../components/PixelBackground.astro";
 import ColourBackground from "../components/ColourBackground.astro";
+import BookingCta from "../components/BookingCta.astro";
 import PostHog from "../components/posthog.astro";
 import { hiddenRoutes, languages, type Lang } from "../i18n/ui";
 import { getLangFromUrl, getRouteFromUrl, localizedPath, useTranslations } from "../i18n/utils";
@@ -17,6 +18,9 @@ interface Props {
   /** Drop the content container so a section can span the full viewport width;
    *  the footer then floats over the content instead of sitting below it. */
   fullBleed?: boolean;
+  /** End the page with the "Have a project in mind?" booking section (default: yes).
+   *  The footer then floats over it, as with `fullBleed`. */
+  cta?: boolean;
   /** Key colour for the 3D background on this page (service subpages). */
   bgColour?: string;
   /** Service id whose shape the 3D background takes on this page (service subpages). */
@@ -28,7 +32,7 @@ const t = useTranslations(lang);
 const route = getRouteFromUrl(Astro.url);
 
 // bgColour / bgShape fed the old 3D background; unused until the service subpages get their pixel figure.
-const { title, fullBleed = false } = Astro.props;
+const { title, fullBleed = false, cta = true } = Astro.props;
 // Title and description for search results come from src/i18n/seo.ts; what the page
 // passes is the fallback for a route that has no entry there.
 const meta = seo[lang][route];
@@ -90,10 +94,13 @@ const jsonLd = structuredData({ lang, route, site, title: route === "home" ? ful
     <ColourBackground />
     <PixelBackground route={route} />
     <Header lang={lang} />
-    <main id="main" class:list={["w-full flex-1", !fullBleed && "mx-auto max-w-5xl px-6 py-16 max-md:pt-32"]}>
-      <slot />
+    <main id="main" class="flex w-full flex-1 flex-col">
+      <div data-page class:list={["w-full flex-1", !fullBleed && "mx-auto max-w-5xl px-6 py-16 max-md:pt-32"]}>
+        <slot />
+      </div>
+      {cta && <BookingCta lang={lang} route={route} />}
     </main>
-    <Footer lang={lang} overlay={fullBleed} />
+    <Footer lang={lang} overlay={fullBleed || cta} />
     <script>
       // Page title reveals (service subpages):
       // [data-title-reveal="rise"] letters settle one by one,

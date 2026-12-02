@@ -1,27 +1,35 @@
 ---
 /**
- * Closing call to action, in reverse (yellow on black): a line, a sentence and a button
+ * Closing call to action, in reverse: a black section whose text, waves and button are
+ * holes in the black, so the colour wash behind the page shows through them (no flat
+ * yellow; Giacomo, 2026-12-02). Done with `mix-blend-mode: multiply`: the section is
+ * painted white on black and multiplied onto the wash, so white lets the wash through
+ * and black stays black. A line, a sentence and a button
  * that opens the meeting booking page (Proton Calendar) in a new tab, over pixel waves.
- * Full width and nearly a screen tall; used at the end of Home and About (pages laid out
- * with `fullBleed`).
+ * Full width and nearly a screen tall. Rendered by `BaseLayout.astro` at the end of every
+ * page (a page opts out with `cta={false}`: the contact page). Its text rises in when it
+ * arrives. Not printed.
  */
-import type { Lang } from "../i18n/ui";
+import type { Lang, RouteKey } from "../i18n/ui";
 import { useTranslations } from "../i18n/utils";
 import PixelFigure from "./PixelFigure.astro";
 import { contact } from "../lib/contact";
 
 interface Props {
   lang: Lang;
+  /** The page it closes, sent with the click event. */
+  route: RouteKey;
 }
 
-const { lang } = Astro.props;
+const { lang, route } = Astro.props;
 const t = useTranslations(lang);
 const { bookingUrl } = contact;
 ---
 
 <section
-  class="relative isolate flex min-h-[80dvh] flex-col items-center justify-center gap-6 overflow-hidden border-t-2 border-foreground bg-foreground px-6 pt-20 pb-32 text-center text-background"
-  data-svc-section
+  class="relative isolate flex min-h-[80dvh] flex-col items-center justify-center gap-6 overflow-hidden border-t-2 border-foreground bg-foreground px-6 pt-20 pb-32 text-center text-white mix-blend-multiply print:hidden"
+  data-cta-section
+  data-route={route}
 >
   <div class="absolute inset-x-0 bottom-0 -z-10 h-[38%]">
     <PixelFigure figure="waves" />
@@ -30,28 +38,49 @@ const { bookingUrl } = contact;
     {t("home.cta.heading")}
   </h2>
   <p class="max-w-xl text-lg lg:text-xl" data-rise>{t("home.cta.body")}</p>
-  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-background px-7 py-4 text-xl font-semibold" data-booking-cta data-rise>
+  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-white px-7 py-4 text-xl font-semibold" data-booking-cta data-rise>
     {t("home.cta.button")} <span aria-hidden="true">→</span>
   </a>
 </section>
 
 <script>
-  document.querySelector("[data-booking-cta]")?.addEventListener("click", () => {
-    window.posthog?.capture("booking_started", { source: "shared_cta" });
-    window.posthog?.logger?.info("booking link selected", { source: "shared_cta" });
+  import gsap from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  const section = document.querySelector<HTMLElement>("[data-cta-section]");
+  section?.querySelector("[data-booking-cta]")?.addEventListener("click", () => {
+    const details = { source: "shared_cta", route: section.dataset.route };
+    window.posthog?.capture("booking_started", details);
+    window.posthog?.logger?.info("booking link selected", details);
+  });
+
+  // The line, the sentence and the button rise in when the section arrives.
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+    if (!section) return;
+    gsap.from(section.querySelectorAll("[data-rise]"), {
+      autoAlpha: 0,
+      y: 40,
+      duration: 0.7,
+      ease: "power2.out",
+      stagger: 0.09,
+      scrollTrigger: { trigger: section, start: "top 65%", once: true },
+    });
   });
 </script>
 
 <style>
-  /* Yellow button on the black section, reversing on hover. 1-bit: it switches, it does not fade. */
+  /* The button is a hole in the black (the wash shows through), with black text; on hover
+     it closes and the text becomes the hole. 1-bit: it switches, it does not fade.
+     White here means "see-through": the section is multiplied onto the wash. */
   .cta-link {
-    background: var(--color-background);
+    background: #fff;
     color: var(--color-foreground);
-    box-shadow: 4px 4px 0 var(--color-background);
+    box-shadow: 4px 4px 0 #fff;
   }
   .cta-link:hover,
   .cta-link:focus-visible {
     background: var(--color-foreground);
-    color: var(--color-background);
+    color: #fff;
   }
 </style>

@@ -1,0 +1,96 @@
+---
+/**
+ * A small pixel-art flag for a language in the menu: the Union Jack for English, the
+ * tricolour for Italian. 15 x 9 pixels in a one-pixel black frame, in the flags' own
+ * colours: the one place besides photographs where the site is not two inks.
+ * Drawn column by column (crisp SVG rectangles, one per run of a colour), so that the flag
+ * can wave: while the link around it is hovered or focused, each column steps up and down
+ * by one pixel, a little later than the one before it. The box has a spare pixel above
+ * and below for that. No wave with reduced motion.
+ * Decorative: the link carries the language name.
+ */
+import type { Lang } from "../i18n/ui";
+
+interface Props {
+  code: Lang;
+}
+
+const { code } = Astro.props;
+const W = 15;
+const H = 9;
+const INK = "#0b0b0b";
+
+const colours = {
+  en: { b: "#012169", w: "#ffffff", r: "#c8102e" },
+  it: { g: "#009246", w: "#ffffff", r: "#ce2b37" },
+}[code] as Record<string, string>;
+
+/** Colour of one pixel of the framed flag (17 x 11: the frame is the outer ring). */
+function pixel(fx: number, fy: number): string {
+  const x = fx - 1;
+  const y = fy - 1;
+  if (x < 0 || y < 0 || x >= W || y >= H) return INK;
+  if (code === "it") return colours[x < 5 ? "g" : x < 10 ? "w" : "r"];
+  // Union Jack: red cross edged in white over white diagonals on blue.
+  if (x === 7 || y === 4) return colours.r;
+  if (x === 6 || x === 8 || y === 3 || y === 5) return colours.w;
+  const d = (y * (W - 1)) / (H - 1);
+  return Math.abs(x - d) <= 0.9 || Math.abs(W - 1 - x - d) <= 0.9 ? colours.w : colours.b;
+}
+
+const columns = Array.from({ length: W + 2 }, (_, x) => {
+  const runs: { y: number; h: number; fill: string }[] = [];
+  for (let y = 0; y < H + 2; y++) {
+    const fill = pixel(x, y);
+    let end = y;
+    while (end + 1 < H + 2 && pixel(x, end + 1) === fill) end++;
+    runs.push({ y: y + 1, h: end - y + 1, fill });
+    y = end;
+  }
+  return runs;
+});
+---
+
+<svg class="pixel-flag" viewBox={`0 0 ${W + 2} ${H + 4}`} shape-rendering="crispEdges" aria-hidden="true">
+  {
+    columns.map((runs, x) => (
+      <g class="col" style={`--x: ${x}`}>
+        {runs.map(({ y, h, fill }) => (
+          <rect x={x} y={y} width="1" height={h} fill={fill} />
+        ))}
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  .pixel-flag {
+    display: block;
+    height: 1.35em;
+    width: auto;
+    aspect-ratio: 17 / 13;
+    overflow: visible;
+  }
+  /* One pixel up, level, one pixel down, level: in steps, column after column. */
+  @keyframes flag-wave {
+    0% {
+      translate: 0 -1px;
+    }
+    25% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 1px;
+    }
+    75%,
+    100% {
+      translate: 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(a:hover) > .pixel-flag .col,
+    :global(a:focus-visible) > .pixel-flag .col {
+      animation: flag-wave 0.72s steps(1, end) calc(var(--x) * -60ms) infinite;
+    }
+  }
+</style>

@@ -1,7 +1,8 @@
 ---
 /**
  * Service subpage: big title and summary, then what the service includes (each item
- * with its description) and what it brings, and a contact CTA.
+ * with its description) and what it brings. The booking section after it comes from the
+ * layout.
  * Content and colours in src/i18n/services.ts.
  */
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -64,26 +65,6 @@ const { key, font } = serviceStyle[id];
         }
       </ul>
     </section>
-
-    <a
-      href="mailto:info@giacomoravetta.com"
-      class="self-start rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
-      data-service-inquiry
-      data-service={id}
-      data-language={lang}
-    >
-      {t("services.cta")}
-    </a>
   </article>
 </BaseLayout>
 
-<script>
-  const serviceInquiry = document.querySelector<HTMLElement>("[data-service-inquiry]");
-  serviceInquiry?.addEventListener("click", () => {
-    const service = serviceInquiry.dataset.service;
-    const language = serviceInquiry.dataset.language;
-
-    window.posthog?.capture("service_inquiry_started", { service, language });
-    window.posthog?.logger?.info("service inquiry link selected", { service, language });
-  });
-</script>

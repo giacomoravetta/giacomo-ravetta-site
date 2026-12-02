@@ -2,22 +2,22 @@
 /**
  * Home: a full-screen hero with the slogan in the exact centre of the screen (Terminal
  * Grotesque, hollow block cursor, a glitch running through it every few seconds), straight
- * on the colour wash, and pixel-art objects of the four services circling it
- * (`HeroOrbit.astro`). (Dithered footage of me coding filled the hero until 2026-12-02;
- * removed at Giacomo's request.) Then one full-screen
- * section per service: its name, summary and a link
- * to the subpage beside its 1-bit pixel figure (`PixelFigure.astro`); and a closing call
- * to action in reverse (yellow on black) that links to the meeting booking page.
+ * on the colour wash, over a glyph field: the glitch's characters in faint ink as a water
+ * surface, with dithered pixel whales swimming under it and breaching now and then
+ * (`src/lib/glyph-field.ts`). (Removed at Giacomo's request, all on
+ * 2026-12-02: dithered footage of me coding, pixel-art objects circling the slogan, and
+ * the slogan drawn as pixels that scatter from the pointer, "too simple".)
+ * Then one full-screen section per service: its name, summary and a link to the subpage
+ * beside its 1-bit pixel figure (`PixelFigure.astro`). The closing booking section comes
+ * from the layout.
  * The figures run on the clock: each builds up once when its section first arrives, then
- * keeps playing whatever the scroll position (see pixel-figures.ts). The hero quote rises in word by
- * word, and each section's text rises in when the section arrives (GSAP, below).
+ * keeps playing whatever the scroll position (see pixel-figures.ts). The hero quote rises
+ * in word by word, and each section's text rises in when the section arrives (GSAP, below).
  */
 import type { Lang } from "../i18n/ui";
 import { localizedPath, useTranslations } from "../i18n/utils";
 import { serviceIds, services, serviceStyle } from "../i18n/services";
 import PixelFigure from "./PixelFigure.astro";
-import HeroOrbit from "./HeroOrbit.astro";
-import BookingCta from "./BookingCta.astro";
 
 interface Props {
   lang: Lang;
@@ -27,9 +27,12 @@ const { lang } = Astro.props;
 const t = useTranslations(lang);
 ---
 
-<section class="relative isolate flex min-h-dvh flex-col items-center justify-center px-6 py-[var(--header-h)] md:-mt-[var(--header-h)]">
-  <!-- Objects of the four services, circling the slogan from behind it. -->
-  <HeroOrbit />
+<section
+  class="relative isolate flex min-h-dvh flex-col items-center justify-center px-6 py-[var(--header-h)] md:-mt-[var(--header-h)]"
+  data-hero
+>
+  <!-- Glyph field: the glitch's characters as water, whales underneath (glyph-field.ts). -->
+  <canvas class="pointer-events-none absolute inset-0 -z-10 h-full w-full" aria-hidden="true" data-hero-field></canvas>
   <!-- No plate behind the slogan: it sits straight on the colour wash (Giacomo, 2026-12-02). -->
   <h1
     class="w-fit max-w-[7.9em] max-lg:max-w-[5.6em] font-terminal text-[clamp(2.75rem,min(8.5vw,15dvh),8.5rem)] max-lg:text-[clamp(2.75rem,13dvw,7rem)] leading-[0.92] tracking-tight text-balance text-center"
@@ -79,18 +82,20 @@ const t = useTranslations(lang);
   }
 </div>
 
-<BookingCta lang={lang} />
-
 <style>
   /* 1-bit: states switch, they do not fade. */
+  /* No flat yellow on Home: the button's text is a hole in the black, showing the colour
+     wash (white multiplied onto the wash is the wash); on hover the black goes and the
+     text is black on the wash. */
   .svc-link {
     background: var(--color-foreground);
-    color: var(--color-background);
+    color: #fff;
+    mix-blend-mode: multiply;
     box-shadow: 4px 4px 0 var(--color-foreground);
   }
   .svc-link:hover,
   .svc-link:focus-visible {
-    background: var(--color-background);
+    background: transparent;
     color: var(--color-foreground);
   }
   /* Hollow block cursor after the hero slogan (added by the script below, so not scoped). */
@@ -114,9 +119,25 @@ const t = useTranslations(lang);
   import gsap from "gsap";
   import { SplitText } from "gsap/SplitText";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
+  import { initGlyphField, type GlyphField } from "../lib/glyph-field";
 
   gsap.registerPlugin(SplitText, ScrollTrigger);
+
+  const heroEl = document.querySelector<HTMLElement>("[data-hero]");
+  const quoteEl = heroEl?.querySelector<HTMLElement>("[data-hero-quote]");
+  const fieldEl = heroEl?.querySelector<HTMLCanvasElement>("[data-hero-field]");
+  const startField = (still: boolean): GlyphField | undefined =>
+    heroEl && quoteEl && fieldEl ? initGlyphField(heroEl, quoteEl, fieldEl, { still }) : undefined;
+
+  // Reduced motion: the field as one still frame.
+  gsap.matchMedia().add("(prefers-reduced-motion: reduce)", () => {
+    const field = startField(true);
+    return () => field?.stop();
+  });
+
   gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+    // The glyph field behind the slogan, with its whales.
+    const field = startField(false);
     // Hero: the slogan rises word by word out of clipped lines, a block cursor blinks at
     // its end, and every few seconds a glitch runs through it left to right: each letter
     // flickers through a few code characters and settles back. Letters keep their width
@@ -167,10 +188,6 @@ const t = useTranslations(lang);
       gsap.delayedCall(3.5, glitch);
     }
 
-    // The objects circling the slogan pop in one after another once it has risen
-    // (in steps, like everything 1-bit here). They already travel the ring underneath.
-    gsap.from("[data-orbit-item]", { scale: 0, duration: 0.4, ease: "steps(4)", stagger: 0.12, delay: 1.1 });
-
     // Services: each section's text rises in when the section arrives.
     document.querySelectorAll<HTMLElement>("[data-svc-section]").forEach((section) => {
       gsap.from(section.querySelectorAll("[data-rise]"), {
@@ -185,6 +202,7 @@ const t = useTranslations(lang);
     return () => {
       alive = false;
       split?.revert();
+      field?.stop();
     };
   });
 </script>

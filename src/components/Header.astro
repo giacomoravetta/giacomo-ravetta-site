@@ -20,8 +20,10 @@ const nav: { key: RouteKey; label: string }[] = [
   { key: "services", label: t("nav.services") },
   { key: "about", label: t("nav.about") },
 ];
-const langs = Object.keys(languages) as Lang[];
+// The language switch is one flag: the other language (there are two).
+const other = (Object.keys(languages) as Lang[]).find((code) => code !== lang) ?? lang;
 import PixelFigure from "./PixelFigure.astro";
+import PixelFlag from "./PixelFlag.astro";
 ---
 
 <!--
@@ -37,15 +39,15 @@ import PixelFigure from "./PixelFigure.astro";
     <a href={localizedPath("home", lang)} class="text-xl font-semibold tracking-tight md:text-lg">{t("site.name")}</a>
 
     <!-- Desktop nav -->
-    <nav aria-label="Main" class="hidden items-center gap-7 text-base md:flex">
-      <ul class="flex items-center gap-6">
+    <nav aria-label="Main" class="hidden items-center gap-4 text-base md:flex">
+      <ul class="flex items-center gap-2">
         {
           nav.map(({ key, label }) => (
             <li>
               <a
                 href={localizedPath(key, lang)}
                 aria-current={isCurrent(key) ? "page" : undefined}
-                class="text-muted transition-colors hover:text-foreground aria-[current=page]:text-foreground"
+                class="nav-link"
               >
                 {label}
               </a>
@@ -54,23 +56,17 @@ import PixelFigure from "./PixelFigure.astro";
         }
       </ul>
 
-      <ul aria-label={t("nav.language")} class="flex items-center gap-2 border-l border-muted/30 pl-5">
-        {
-          langs.map((code) => (
-            <li>
-              <a
-                href={localizedPath(current, code)}
-                hreflang={code}
-                lang={code}
-                aria-current={code === lang ? "true" : undefined}
-                class="uppercase text-muted transition-colors hover:text-foreground aria-[current=true]:text-foreground"
-              >
-                {code}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
+      <!-- One flag: the other language. It waves on hover and switches the page to that language. -->
+      <a
+        href={localizedPath(current, other)}
+        hreflang={other}
+        lang={other}
+        class="nav-link nav-flag border-l-2 border-foreground"
+        title={languages[other]}
+        aria-label={`${t("nav.language")}: ${languages[other]}`}
+      >
+        <PixelFlag code={other} />
+      </a>
     </nav>
 
     <!-- Phone menu button -->
@@ -89,7 +85,7 @@ import PixelFigure from "./PixelFigure.astro";
   </div>
 </header>
 
-<!-- Phone menu: full-screen frosted overlay -->
+<!-- Phone menu: full-screen overlay, see-through and blurred like the bar -->
 <div
   id="mobile-menu"
   class="mobile-menu fixed inset-0 z-45 hidden flex-col justify-end px-6 pt-24 pb-20 md:hidden!"
@@ -107,7 +103,7 @@ import PixelFigure from "./PixelFigure.astro";
             <a
               href={localizedPath(key, lang)}
               aria-current={isCurrent(key) ? "page" : undefined}
-              class="block py-1 text-foreground/70 aria-[current=page]:text-foreground"
+              class="menu-link block w-fit py-1"
             >
               {label}
             </a>
@@ -116,36 +112,87 @@ import PixelFigure from "./PixelFigure.astro";
       }
     </ul>
   </nav>
-  <ul aria-label={t("nav.language")} class="mt-10 flex items-center gap-4 text-sm" style={`--i: ${nav.length}`} data-menu-item>
-    {
-      langs.map((code) => (
-        <li>
-          <a
-            href={localizedPath(current, code)}
-            hreflang={code}
-            lang={code}
-            aria-current={code === lang ? "true" : undefined}
-            class="uppercase text-muted aria-[current=true]:text-foreground"
-          >
-            {languages[code]}
-          </a>
-        </li>
-      ))
-    }
-  </ul>
+  <a
+    href={localizedPath(current, other)}
+    hreflang={other}
+    lang={other}
+    class="menu-lang mt-10 flex w-fit items-center gap-2 py-1 uppercase"
+    style={`--i: ${nav.length}`}
+    data-menu-item
+  >
+    <PixelFlag code={other} />
+    {languages[other]}
+  </a>
 </div>
 
 <style>
-  /* The bar keeps its outline and hard shadow but has no fill: the colour wash shows
-     through (Giacomo, 2026-12-02). The full-screen phone menu below stays solid. */
+  /* Outline and hard shadow, no fill: the colour wash shows through, and whatever
+     scrolls behind is blurred so the text on top stays readable (Giacomo, 2026-12-02).
+     The full-screen phone menu is see-through and blurred too, but stronger and with a
+     veil of yellow, since a whole page sits behind its links. */
   .site-header {
     background: transparent;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
   .mobile-menu {
-    background: var(--color-background);
+    /* A veil of the page yellow over the blur: without it the links are lost over a
+       dark photograph (About). */
+    background: color-mix(in oklab, var(--color-background) 62%, transparent);
+    -webkit-backdrop-filter: blur(30px);
+    backdrop-filter: blur(30px);
+  }
+  /* Desktop links. Hover or keyboard focus turns the item into a black block with yellow
+     text; the current page is marked by a bar under it. 1-bit: states switch, no fade. */
+  .nav-link {
+    display: block;
+    padding: 0.3rem 0.6rem;
+    color: var(--color-foreground);
+    box-shadow: inset 0 0 0 0 var(--color-foreground);
+  }
+  /* Language switch: one pixel flag, the language you would switch to. */
+  .nav-flag {
+    margin-left: 0.5rem;
+    padding: 0.35rem 0.45rem 0.35rem 1.1rem;
+    font-size: 1.25rem;
+  }
+  /* The flag keeps its colours on hover: no black block behind it, it waves instead. */
+  .nav-link.nav-flag:hover,
+  .nav-link.nav-flag:focus-visible {
+    background: transparent;
+    color: inherit;
+  }
+  .nav-link.nav-flag:focus-visible {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 2px;
+  }
+  .menu-lang {
+    font-size: 0.875rem;
+  }
+  .menu-lang :global(.pixel-flag) {
+    height: 1.4em;
+  }
+  .nav-link[aria-current] {
+    box-shadow: inset 0 -3px 0 0 var(--color-foreground);
+  }
+  .nav-link:hover,
+  .nav-link:focus-visible {
+    background: var(--color-foreground);
+    color: var(--color-background);
+    outline: none;
   }
   .mobile-menu.is-open {
     display: flex;
+  }
+  /* Phone links: full ink over the blurred page; the current page gets the same bar. */
+  .menu-link[aria-current] {
+    box-shadow: inset 0 -4px 0 0 var(--color-foreground);
+  }
+  .menu-link:active,
+  .menu-link:focus-visible {
+    background: var(--color-foreground);
+    color: var(--color-background);
+    outline: none;
   }
   /* Items rise in one after another when the menu opens. */
   .mobile-menu.is-open [data-menu-item] {

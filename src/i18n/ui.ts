@@ -98,7 +98,6 @@ export const ui = {
     "services.includes": "What it includes",
     "services.more": "See the service",
     "services.back": "All services",
-    "services.cta": "Get in touch",
 
     "contact.title": "Contact",
     "contact.save": "Save contact",
@@ -178,7 +177,6 @@ export const ui = {
     "services.includes": "Cosa comprende",
     "services.more": "Vedi il servizio",
     "services.back": "Tutti i servizi",
-    "services.cta": "Contattami",
 
     "contact.title": "Contatto",
     "contact.save": "Salva contatto",
