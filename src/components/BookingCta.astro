@@ -30,10 +30,17 @@ const { bookingUrl } = contact;
     {t("home.cta.heading")}
   </h2>
   <p class="max-w-xl text-lg lg:text-xl" data-rise>{t("home.cta.body")}</p>
-  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-background px-7 py-4 text-xl font-semibold" data-rise>
+  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-background px-7 py-4 text-xl font-semibold" data-booking-cta data-rise>
     {t("home.cta.button")} <span aria-hidden="true">→</span>
   </a>
 </section>
+
+<script>
+  document.querySelector("[data-booking-cta]")?.addEventListener("click", () => {
+    window.posthog?.capture("booking_started", { source: "shared_cta" });
+    window.posthog?.logger?.info("booking link selected", { source: "shared_cta" });
+  });
+</script>
 
 <style>
   /* Yellow button on the black section, reversing on hover. 1-bit: it switches, it does not fade. */

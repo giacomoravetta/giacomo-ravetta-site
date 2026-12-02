@@ -17,16 +17,16 @@ const t = useTranslations(lang);
 const vcard = `${lang === defaultLang ? "" : `/${lang}`}/${vcardFile}`;
 
 const links = [
-  { href: contact.bookingUrl, label: t("home.cta.button"), external: true },
-  { href: `mailto:${contact.email}`, label: t("contact.email"), external: false },
-  { href: localizedPath("home", lang), label: t("contact.site"), external: false },
-  { href: contact.linkedin, label: "LinkedIn", external: true },
-  { href: contact.github, label: "GitHub", external: true },
+  { href: contact.bookingUrl, label: t("home.cta.button"), external: true, channel: "booking" },
+  { href: `mailto:${contact.email}`, label: t("contact.email"), external: false, channel: "email" },
+  { href: localizedPath("home", lang), label: t("contact.site"), external: false, channel: "website" },
+  { href: contact.linkedin, label: "LinkedIn", external: true, channel: "linkedin" },
+  { href: contact.github, label: "GitHub", external: true, channel: "github" },
 ];
 ---
 
 <BaseLayout title={t("contact.title")}>
-  <section class="mx-auto flex max-w-md flex-col items-center gap-6 text-center">
+  <section class="mx-auto flex max-w-md flex-col items-center gap-6 text-center" data-contact-page data-language={lang}>
     <img
       src={photo.src}
       width={photo.width}
@@ -44,7 +44,7 @@ const links = [
 
     <div class="flex w-full flex-col gap-2">
       <!-- No download attribute: an iPhone then opens the card straight in its "Add contact" sheet. -->
-      <a href={vcard} type="text/vcard" class="save border-2 border-foreground px-6 py-5 text-2xl font-semibold">
+      <a href={vcard} type="text/vcard" class="save border-2 border-foreground px-6 py-5 text-2xl font-semibold" data-contact-card>
         {t("contact.save")} <span aria-hidden="true">↓</span>
       </a>
       <p class="text-sm text-muted">{t("contact.save.hint")}</p>
@@ -52,11 +52,12 @@ const links = [
 
     <ul class="flex w-full flex-col gap-3">
       {
-        links.map(({ href, label, external }) => (
+        links.map(({ href, label, external, channel }) => (
           <li>
             <a
               href={href}
               class="row flex items-center justify-between border-2 border-foreground px-5 py-4 text-lg font-medium"
+              data-contact-channel={channel}
               {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             >
               {label} <span aria-hidden="true">{external ? "↗" : "→"}</span>
@@ -67,6 +68,27 @@ const links = [
     </ul>
   </section>
 </BaseLayout>
+
+<script>
+  const contactPage = document.querySelector<HTMLElement>("[data-contact-page]");
+  const language = contactPage?.dataset.language;
+
+  document.querySelector("[data-contact-card]")?.addEventListener("click", () => {
+    window.posthog?.capture("contact_card_saved", { language });
+    window.posthog?.logger?.info("contact card download started", { language });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-contact-channel]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const channel = link.dataset.contactChannel;
+      if (channel === "booking") {
+        window.posthog?.capture("booking_started", { source: "contact_page" });
+      } else if (channel) {
+        window.posthog?.capture("contact_channel_selected", { channel, language });
+      }
+    });
+  });
+</script>
 
 <style>
   /* The plain photograph in the site's frame. */

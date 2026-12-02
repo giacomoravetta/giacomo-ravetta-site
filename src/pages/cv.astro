@@ -27,6 +27,7 @@ const sections = [
         type="button"
         class="no-print rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
         data-cv-print
+        data-language={lang}
       >
         {t("cv.download")} ↓
       </button>
@@ -81,7 +82,9 @@ const sections = [
 </BaseLayout>
 
 <script>
-  document.querySelector("[data-cv-print]")?.addEventListener("click", () => {
+  const printButton = document.querySelector<HTMLElement>("[data-cv-print]");
+  printButton?.addEventListener("click", () => {
+    window.posthog?.capture("cv_print_started", { language: printButton.dataset.language });
     // The PDF's default file name comes from the document title.
     const title = document.title;
     document.title = "Giacomo_Ravetta_CV";

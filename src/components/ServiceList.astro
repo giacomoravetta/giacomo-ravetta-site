@@ -68,8 +68,22 @@ const { key, font } = serviceStyle[id];
     <a
       href="mailto:info@giacomoravetta.com"
       class="self-start rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+      data-service-inquiry
+      data-service={id}
+      data-language={lang}
     >
       {t("services.cta")}
     </a>
   </article>
 </BaseLayout>
+
+<script>
+  const serviceInquiry = document.querySelector<HTMLElement>("[data-service-inquiry]");
+  serviceInquiry?.addEventListener("click", () => {
+    const service = serviceInquiry.dataset.service;
+    const language = serviceInquiry.dataset.language;
+
+    window.posthog?.capture("service_inquiry_started", { service, language });
+    window.posthog?.logger?.info("service inquiry link selected", { service, language });
+  });
+</script>
