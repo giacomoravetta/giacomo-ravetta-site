@@ -25,6 +25,7 @@
   "devDependencies": {
     "@types/node": "^26.6.2",
     "@types/three": "^0.187.0",
+    "cf": "^1.0.0-rc.7",
     "wrangler": "^4.170.0"
   },
   "overrides": {

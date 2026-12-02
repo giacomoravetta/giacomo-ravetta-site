@@ -32,9 +32,9 @@
  * whales).
  *
  * The opening is always the same (`openingPod`): every load of the page starts with a
- * pod coming up out of the deep together and crossing in formation, one of them passing
- * right under the slogan, led by a really big whale that stays deep, sinks out of sight
- * and then makes the first jump, beside the slogan. Places, sizes, courses and times are
+ * really big whale jumping beside the slogan, and as it falls back the rest of its pod
+ * comes up out of the deep in the bottom left corner and migrates to the top right, one
+ * of them passing right under the slogan, the big whale going with them. Places, sizes, courses and times are
  * written down, not drawn by chance. After that each whale goes its own way and chance
  * takes over: depths, jumps, and the whales that swim in to replace those that leave.
  *
@@ -108,24 +108,29 @@ function through(k: number, keys: Key[]) {
 }
 
 /**
- * The opening. The pod: where each whale starts (fractions of the hero), its size beside
- * a usual whale, and its depth over the first seconds (`[second, depth]`; 1 is the sea
- * bed, out of sight). The first is the big one: it leads, deep, and goes down to jump.
- * `centre` passes under the slogan. Phones get the first three.
+ * The opening: first the jump, then the migration. The big whale (the first here) is on
+ * the sea bed when the page opens and jumps at once, beside the slogan. As it falls
+ * back, the rest of the pod comes up out of the deep in the bottom left corner and
+ * crosses to the top right, the whole way, one of them passing under the slogan; the big
+ * whale goes with them.
+ * The whales are of very different sizes (the smallest a third of the biggest) and none
+ * moves in step with another: each has its own pace, its own phase (the way its course
+ * wanders, its sway, its fins) and a tail stroke as quick as it is small.
+ * Per whale: where it starts (fractions of the hero), its size beside a usual whale, its
+ * pace beside the usual one, its phase, and its depth by the second (`[second, depth]`; 1 is the sea bed, out of sight). A whale
+ * waits where it is until its first second. Phones get the first three.
  */
-const OPENING: { x: number; y: number; size: number; depth: Key[] }[] = [
-  { x: 0.6, y: 0.74, size: 1.38, depth: [[0, 1], [1.3, 0.62], [2.4, 0.66], [4.8, 0.95]] },
-  { x: 0.4, y: 0.5, size: 0.85, depth: [[0, 1], [3.4, 0.22], [9, 0.3]] },
-  { x: 0.2, y: 0.8, size: 0.8, depth: [[0.4, 1], [4.2, 0.3], [9, 0.42]] },
-  { x: 0.17, y: 0.22, size: 0.9, depth: [[0.8, 1], [4.8, 0.36], [9, 0.25]] },
+const OPENING: { x: number; y: number; size: number; pace: number; phase: number; depth: Key[] }[] = [
+  { x: 0.68, y: 0.82, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1]] },
+  { x: 0.14, y: 0.9, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, 0.22], [15, 0.3]] },
+  { x: 0.03, y: 0.68, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.2, 0.34], [15, 0.45]] },
+  { x: 0.3, y: 1, size: 0.68, pace: 2.3, phase: 5.3, depth: [[5.4, 1], [10.6, 0.4], [15, 0.26]] },
 ];
-/** The course they all hold (radians), the big whale's size on a phone, when it jumps (s)
- *  and where (fractions of the hero: wide screens, then phones), and when chance takes over. */
-const OPENING_COURSE = -0.06;
+/** The big whale's size on a phone, where it jumps there (fractions of the hero), and when
+ *  chance takes over (s). */
 const OPENING_BIG_ON_PHONE = 1.3;
-const OPENING_JUMP = 5;
-const OPENING_JUMP_AT = { wide: { x: 0.72, y: 0.73 }, narrow: { x: 0.5, y: 0.77 } };
-const OPENING_ENDS = 15;
+const OPENING_JUMP_ON_PHONE = { x: 0.42, y: 0.82 };
+const OPENING_ENDS = 22;
 
 /** How much each spine joint swings in a tail stroke, chest to flukes (radians). */
 const STROKE = [0.02, 0.035, 0.05, 0.07, 0.1, 0.13, 0.17, 0.3];
@@ -161,6 +166,8 @@ interface Whale {
   /** In the opening: its depth by the clock, and when it is to jump whatever else (-1: not). */
   script?: Key[];
   jumpAt: number;
+  /** How quick its tail stroke is beside the usual: small whales beat faster. */
+  tempo: number;
   /** Where it is in its tail stroke (radians; it runs faster in a jump). */
   stroke: number;
   /** When it next breaches, when the current breach began (-1: none), and which splashes are done. */
@@ -310,25 +317,32 @@ export function initGlyphField(
   function openingPod(): Whale[] {
     const wide = builtW > 900;
     const usual = Math.min(300, Math.max(105, builtW * 0.2));
-    return OPENING.slice(0, wide ? 4 : 3).map((part, k) => ({
-      x: builtW * part.x,
-      y: builtH * part.y,
-      heading: OPENING_COURSE,
-      course: OPENING_COURSE,
-      speed: 14 + builtW * 0.014,
-      half: usual * (k === 0 && !wide ? OPENING_BIG_ON_PHONE : part.size),
-      depth: part.depth[0][1],
-      sinking: 0,
-      // One phase for all, so they wander as one and keep their formation.
-      phase: 2,
-      beat: 11 + k * 23,
-      script: part.depth,
-      jumpAt: k === 0 ? OPENING_JUMP : -1,
-      stroke: k * 1.7,
-      nextBreach: OPENING_ENDS + k * 5,
-      breachStart: -1,
-      splashed: 0,
-    }));
+    // From the bottom left corner to the top right one, whatever the shape of the screen.
+    const course = -Math.atan2(builtH, builtW);
+    return OPENING.slice(0, wide ? 4 : 3).map((part, k) => {
+      const big = k === 0;
+      const at = big && !wide ? OPENING_JUMP_ON_PHONE : part;
+      return {
+        x: builtW * at.x,
+        y: builtH * at.y,
+        heading: course,
+        course,
+        speed: (14 + builtW * 0.014) * part.pace,
+        half: usual * (big && !wide ? OPENING_BIG_ON_PHONE : part.size),
+        depth: part.depth[0][1],
+        sinking: 0,
+        phase: part.phase,
+        tempo: 1 / Math.sqrt(part.size),
+        beat: 11 + k * 23,
+        script: part.depth,
+        // The big whale jumps the moment the whales are there.
+        jumpAt: big ? 0 : -1,
+        stroke: k * 1.7,
+        nextBreach: OPENING_ENDS + k * 5,
+        breachStart: -1,
+        splashed: 0,
+      };
+    });
   }
 
   /** A new whale: anywhere on screen at the start, later just outside the edge it comes in from. */
@@ -336,7 +350,9 @@ export function initGlyphField(
     const right = Math.random() < 0.5;
     const course = (right ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
     // A sperm whale is slim from above: longer than the drawn whale was, to carry the same weight.
-    const half = Math.min(300, Math.max(105, builtW * 0.2)) * (0.8 + Math.random() * 0.35);
+    // Whales of very different sizes: from under half a usual one to a quarter more.
+    const size = 0.42 + Math.random() ** 1.3 * 0.85;
+    const half = Math.min(300, Math.max(105, builtW * 0.2)) * size;
     return {
       x: onScreen ? builtW * (0.15 + Math.random() * 0.7) : right ? -half : builtW + half,
       y: builtH * (0.12 + Math.random() * 0.76),
@@ -348,6 +364,7 @@ export function initGlyphField(
       sinking: 0,
       phase: Math.random() * 100,
       beat: Math.random() * 100,
+      tempo: (0.85 + Math.random() * 0.3) / Math.sqrt(size),
       jumpAt: -1,
       stroke: Math.random() * 6,
       // The first one soon after the page opens, so a visitor sees a breach.
@@ -456,10 +473,14 @@ export function initGlyphField(
       }
       // It drives hard on the way up; upright it hardly moves across the screen, then it
       // carries on forwards through the air and is stopped by the water.
-      whale.stroke += dt * (2.1 + (k < 0 ? 0 : through(k, [[0, 0], [0.06, 0], [0.12, 5], [0.42, 6], [0.5, 0], [0.82, 0], [1, 0.5]])));
+      whale.stroke += dt * whale.tempo * (2.1 + (k < 0 ? 0 : through(k, [[0, 0], [0.06, 0], [0.12, 5], [0.42, 6], [0.5, 0], [0.82, 0], [1, 0.5]])));
       const pace = whale.speed * (k < 0 ? 1 : through(k, [[0, 0.3], [0.34, 0.1], [0.46, 1], [BREACH_LAND, 1.9], [0.76, 0.2, "out"], [1, 1]]));
-      whale.x += Math.cos(whale.heading) * pace * dt;
-      whale.y += Math.sin(whale.heading) * pace * dt;
+      // In the opening a whale waits, unseen, until its first second.
+      const waiting = !!whale.script && since < whale.script[0][0];
+      if (!waiting) {
+        whale.x += Math.cos(whale.heading) * pace * dt;
+        whale.y += Math.sin(whale.heading) * pace * dt;
+      }
 
       if (whale.breachStart >= 0) {
         const done = (t - whale.breachStart) / BREACH;
@@ -478,10 +499,8 @@ export function initGlyphField(
           whale.nextBreach = t - opened + BREACH_EVERY + Math.random() * BREACH_SPREAD;
         }
       } else if (whale.jumpAt >= 0 && since >= whale.jumpAt) {
-        // The jump of the opening: at its time, at its place. The whale is out of sight
-        // on the sea bed by then, so putting it there shows nothing.
-        const spot = builtW > 900 ? OPENING_JUMP_AT.wide : OPENING_JUMP_AT.narrow;
-        Object.assign(whale, { x: builtW * spot.x, y: builtH * spot.y, course: Math.PI * 0.94, depth: 1, jumpAt: -1, breachStart: t });
+        // The jump of the opening: at its time, where the whale was put, on the sea bed.
+        Object.assign(whale, { depth: 1, jumpAt: -1, breachStart: t });
       } else if (!busy && t >= opened + whale.nextBreach && whale.jumpAt < 0 && whale.depth >= UNSEEN) {
         // Only a whale that is out of sight on the sea bed starts a jump.
         if (canBreach(whale)) whale.breachStart = t;
