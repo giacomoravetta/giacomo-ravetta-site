@@ -41,6 +41,8 @@ const { bookingUrl } = contact;
   <a href={bookingUrl} target="_blank" rel="noopener noreferrer" class="cta-link border-2 border-white px-7 py-4 text-xl font-semibold" data-booking-cta data-rise>
     {t("home.cta.button")} <span aria-hidden="true">→</span>
   </a>
+  <!-- The footer toast (see Footer.astro): in here so its white is see-through too. -->
+  <slot />
 </section>
 
 <script>

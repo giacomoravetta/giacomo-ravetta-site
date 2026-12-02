@@ -120,16 +120,20 @@ function through(k: number, keys: Key[]) {
  * pace beside the usual one, its phase, and its depth by the second (`[second, depth]`; 1 is the sea bed, out of sight). A whale
  * waits where it is until its first second. Phones get the first three.
  */
+// Depths: 1 is the sea bed; a little under 0 the whale swims at the surface, its back out
+// of the water. After the jump the whole pod migrates like that: part of each body above
+// the surface, dark and covering the characters, the rest faint beneath them, rising and
+// dipping a little as it goes.
 const OPENING: { x: number; y: number; size: number; pace: number; phase: number; depth: Key[] }[] = [
-  { x: 0.68, y: 0.82, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1]] },
-  { x: 0.14, y: 0.9, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, 0.22], [15, 0.3]] },
-  { x: 0.03, y: 0.68, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.2, 0.34], [15, 0.45]] },
-  { x: 0.3, y: 1, size: 0.68, pace: 2.3, phase: 5.3, depth: [[5.4, 1], [10.6, 0.4], [15, 0.26]] },
+  { x: 0.68, y: 0.82, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1], [9, 0.28], [12.5, -0.1], [22, -0.11]] },
+  { x: 0.14, y: 0.9, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, -0.09], [22, -0.12]] },
+  { x: 0.03, y: 0.68, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.8, -0.1], [22, -0.08]] },
+  { x: 0.3, y: 1, size: 0.68, pace: 2.3, phase: 5.3, depth: [[5.4, 1], [10.6, -0.08], [22, -0.11]] },
 ];
 /** The big whale's size on a phone, where it jumps there (fractions of the hero), and when
  *  chance takes over (s). */
 const OPENING_BIG_ON_PHONE = 1.3;
-const OPENING_JUMP_ON_PHONE = { x: 0.42, y: 0.82 };
+const OPENING_JUMP_ON_PHONE = { x: 0.38, y: 0.89 };
 const OPENING_ENDS = 22;
 
 /** How much each spine joint swings in a tail stroke, chest to flukes (radians). */
@@ -534,7 +538,10 @@ export function initGlyphField(
   function leap(whale: Whale, t: number): WhalePose {
     const k = leaping(whale, t);
     // From just under the surface down to the sea bed, where it cannot be seen.
-    const rest = -0.3 + whale.depth * (SEA_BED + 0.3);
+    // At the surface (depth under 0, only in the opening) its back is out of the water,
+    // and it rises and dips a little as it swims.
+    const bob = whale.depth < 0.1 ? 0.035 * Math.sin(t * 1.1 + whale.phase * 3) * Math.min(1, (0.1 - whale.depth) * 6) : 0;
+    const rest = -0.3 + whale.depth * (SEA_BED + 0.3) + bob;
     const after = -0.3 + AFTER_JUMP * (SEA_BED + 0.3);
     // Rising, it tips its snout up; sounding, down.
     const tip = Math.max(-0.35, Math.min(0.35, -whale.sinking * 5));

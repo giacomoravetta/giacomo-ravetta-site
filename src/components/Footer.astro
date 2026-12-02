@@ -1,34 +1,90 @@
 ---
+/**
+ * Footer: the copyright line.
+ * `toast` (every page that ends with the booking section): it is not on the page until
+ * the visitor reaches the very end and cannot scroll any further; then it comes up from
+ * the bottom edge like a toast, and goes again as soon as they scroll back. It is
+ * rendered inside the booking section (`BookingCta.astro`), which is painted white on
+ * black and multiplied onto the colour wash: so its white outline and text are holes that
+ * show the wash, readable on the black. Square corners (Giacomo, 2026-12-02).
+ * Without `toast` (the contact page): a plain line at the end of the page.
+ */
 import type { Lang } from "../i18n/ui";
 import { useTranslations } from "../i18n/utils";
 
 interface Props {
   lang: Lang;
-  /** Float over the page content (Home): fixed to the bottom, transparent. */
-  overlay?: boolean;
+  toast?: boolean;
 }
 
-const { lang, overlay = false } = Astro.props;
+const { lang, toast = false } = Astro.props;
 const t = useTranslations(lang);
 const year = new Date().getFullYear();
 ---
 
 <footer
+  role="contentinfo"
   class:list={[
-    // Same outlined plate as the header (no fill: the colour wash shows through), hugging its text, squared off at the bottom edge.
-    "site-footer glass mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-t-lg border-b-0 px-6 py-3 text-center text-xs text-foreground/70",
-    overlay ? "pointer-events-none fixed inset-x-0 bottom-0 z-40" : "mt-10",
+    "site-footer w-fit max-w-[calc(100%-1.5rem)] px-6 py-3 text-center text-xs",
+    toast ? "is-toast" : "mx-auto mt-10 border-2 border-foreground text-foreground/70",
   ]}
+  data-footer-toast={toast ? "" : undefined}
 >
   © {year} {t("site.name")} · {t("footer.place")}. {t("footer.rights")}
 </footer>
 
+<script>
+  // The toast shows only at the very end of the page (also on a page too short to scroll).
+  const toast = document.querySelector<HTMLElement>("[data-footer-toast]");
+  if (toast) {
+    const check = () => {
+      const page = document.documentElement;
+      toast.toggleAttribute("data-shown", window.scrollY + window.innerHeight >= page.scrollHeight - 2);
+    };
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check, { passive: true });
+    // The page grows and shrinks (images, fonts, a phone's address bar).
+    new ResizeObserver(check).observe(document.body);
+    check();
+  }
+</script>
+
 <style>
-  /* Outline and hard shadow, no fill: the colour wash shows through, and whatever
-     scrolls behind is blurred so the text on top stays readable (Giacomo, 2026-12-02). */
-  .site-footer {
-    background: transparent;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+  /* Toast: fixed over the bottom edge, out of sight below it until the end of the page.
+     White is see-through here (the booking section around it is multiplied onto the wash). */
+  .is-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1rem;
+    z-index: 40;
+    border: 2px solid #fff;
+    box-shadow: 4px 4px 0 #fff;
+    background: var(--color-foreground);
+    color: #fff;
+    pointer-events: none;
+    visibility: hidden;
+    translate: -50% calc(100% + 1.5rem);
+    /* 1-bit: it comes up in steps, it does not glide. */
+    transition:
+      translate 0.3s steps(5, end),
+      visibility 0s 0.3s;
+  }
+  .is-toast[data-shown] {
+    visibility: visible;
+    translate: -50% 0;
+    transition:
+      translate 0.3s steps(5, end),
+      visibility 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .is-toast,
+    .is-toast[data-shown] {
+      transition: none;
+    }
+  }
+  @media print {
+    .site-footer {
+      display: none;
+    }
   }
 </style>

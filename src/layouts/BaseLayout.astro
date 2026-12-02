@@ -19,7 +19,7 @@ interface Props {
    *  the footer then floats over the content instead of sitting below it. */
   fullBleed?: boolean;
   /** End the page with the "Have a project in mind?" booking section (default: yes).
-   *  The footer then floats over it, as with `fullBleed`. */
+   *  The footer is then a toast inside it, shown only at the very end of the page. */
   cta?: boolean;
   /** Key colour for the 3D background on this page (service subpages). */
   bgColour?: string;
@@ -98,9 +98,15 @@ const jsonLd = structuredData({ lang, route, site, title: route === "home" ? ful
       <div data-page class:list={["w-full flex-1", !fullBleed && "mx-auto max-w-5xl px-6 py-16 max-md:pt-32"]}>
         <slot />
       </div>
-      {cta && <BookingCta lang={lang} route={route} />}
+      {
+        cta && (
+          <BookingCta lang={lang} route={route}>
+            <Footer lang={lang} toast />
+          </BookingCta>
+        )
+      }
     </main>
-    <Footer lang={lang} overlay={fullBleed || cta} />
+    {!cta && <Footer lang={lang} />}
     <script>
       // Page title reveals (service subpages):
       // [data-title-reveal="rise"] letters settle one by one,
