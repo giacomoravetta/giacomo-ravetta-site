@@ -41,6 +41,10 @@ Personal site of Giacomo Ravetta. Astro 7 + Tailwind 4 + GSAP + Three.js (backgr
 
 - Headless Chrome stalls GSAP (text stays mid-rise, popped-in objects stay at scale 0) and does not really advance CSS animations with `--virtual-time-budget`. To check a CSS animation at another moment, load the page in a same-origin iframe from a temporary HTML file in the build folder and shift `document.getAnimations()` by setting `currentTime`.
 
+## Phone browsers
+
+- Heights and type sizes that follow the screen use `svh` (the viewport with the address bar showing), not `dvh`: Home (hero, service sections, figures), the booking section, the page-background figures. With `dvh` everything resized the moment a visitor started to scroll and the address bar slid away: the page jumped, the slogan changed size and the hero canvas was rebuilt (Giacomo, 2026-12-02). Only the Services panels keep `dvh`, and only from `xl` up, where there is no such bar. Use `svh` for anything new that is sized from the screen's height.
+
 ## Astro pitfalls
 
 - `npx astro dev` may report "already running" and keep serving a stale build (old CSS). If styles look missing, `npx astro dev stop`, kill whatever listens on 4321, and start again.
