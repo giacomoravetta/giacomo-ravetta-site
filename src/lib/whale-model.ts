@@ -26,8 +26,19 @@
  * under the hero's characters and partly over them.
  */
 
-/** Spine joints in the model (after the head, which is joint 0), then the two fins. */
+/**
+ * The skeleton (`scripts/whale-model.py`): joint 0 is the chest, which follows nothing, so
+ * the body bends away from it both ways; 1 the head; then the spine joints, chest to fluke
+ * root; then the two fluke blades and the two side fins (of each pair, first the one on
+ * the whale's right).
+ */
 export const SPINE_JOINTS = 8;
+const HEAD = 1;
+const SPINE = 2;
+const FLUKES = SPINE + SPINE_JOINTS;
+const FINS = FLUKES + 2;
+/** What a stored position of 1 stands for (the straightened tail reaches past 1). */
+const REACH = 1.25;
 
 export interface WhalePose {
   /** Middle of the whale and half its length, in CSS pixels of the hero. */
@@ -43,9 +54,18 @@ export interface WhalePose {
   /** Per spine joint, chest to flukes: bend upwards (tail towards the back) and sideways, radians. */
   spineUp: number[];
   spineSide: number[];
-  /** Side fins: raised away from the belly, and swept forwards (radians). */
-  finLift: number;
-  finSweep: number;
+  /** The head on the chest: snout up, and snout to the side the spine bends to (radians). */
+  headUp: number;
+  headSide: number;
+  /** The head tilted about the body's length, its left side up (radians). */
+  headTilt: number;
+  /** The fluke blades giving at their tips: up (radians). */
+  flukeCurl: number;
+  /** Side fins, right then left: raised away from the belly, swept forwards, and their
+   *  leading edge turned up (radians). */
+  finLift: [number, number];
+  finSweep: [number, number];
+  finTwist: [number, number];
 }
 
 export interface DrawOptions {
@@ -65,6 +85,9 @@ export interface DrawOptions {
   smooth?: boolean;
   /** Width of the outline in grid pixels (default 1). */
   outline?: number;
+  /** Whales whose part in the air is cut out of this pass afterwards: whatever is under
+   *  water behind it (its own body, other whales) must not show through its pattern. */
+  hide?: WhalePose[];
 }
 
 export interface WhaleRenderer {
@@ -74,7 +97,7 @@ export interface WhaleRenderer {
   dispose(): void;
 }
 
-const MAX_JOINTS = 12;
+const MAX_JOINTS = 16;
 
 const VERTEX = `
 attribute vec3 aPos;
@@ -86,18 +109,25 @@ uniform vec2 uCentre;
 uniform vec2 uScale;
 uniform vec2 uShift;
 uniform float uLift;
+const float REACH = ${REACH.toFixed(2)};
 varying vec3 vNormal;
 varying float vHeight;
 varying vec3 vModel;
+// The body's across and along directions as seen (for the blowhole's lip).
+varying vec3 vAcross;
+varying vec3 vAlong;
 
 void main() {
-  vModel = aPos;
+  vAcross = uTurn * vec3(1., 0., 0.);
+  vAlong = uTurn * vec3(0., 0., 1.);
+  vec3 at = aPos * REACH;
+  vModel = at;
   // Model: z along the body (snout +1, flukes -1), y up, x across. Each vertex follows
   // two joints.
   mat4 a = uJoint[int(aSkin.x)];
   mat4 b = uJoint[int(aSkin.y)];
   float w = aSkin.z / 255.;
-  vec3 p = mix((a * vec4(aPos, 1.)).xyz, (b * vec4(aPos, 1.)).xyz, w);
+  vec3 p = mix((a * vec4(at, 1.)).xyz, (b * vec4(at, 1.)).xyz, w);
   vec3 n = mix(mat3(a) * aNormal, mat3(b) * aNormal, w);
 
   vec3 q = uTurn * p;
@@ -125,12 +155,18 @@ uniform float uSmooth; // 0 four flat tones, 1 graded
 varying vec3 vNormal;
 varying float vHeight;
 varying vec3 vModel;
+varying vec3 vAcross;
+varying vec3 vAlong;
 
 // The eye: the mesh has none (it was painted on the model's texture, which is not used),
 // so it is drawn here, on each flank, low on the head behind the corner of the mouth.
 // Place along the body and height (model units: the whale is 2 long), and its radius.
 const vec2 EYE = vec2(0.43, -0.075);
 const float EYE_SIZE = 0.013;
+// Where the blowhole is on top of the head (across, along the body) and half the width and
+// length of its opening; its lip reaches nearly three times as far.
+const vec2 BLOWHOLE = vec2(0., 0.82);
+const vec2 BLOWHOLE_SIZE = vec2(0.006, 0.009);
 
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a) { return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -153,6 +189,22 @@ void main() {
   float eye = abs(vModel.x) > 0.08 ? distance(vModel.zy, EYE) / EYE_SIZE : 9.;
   if (eye < 1.) { gl_FragColor = on; return; }
   if (eye < 1.9) { gl_FragColor = vec4(0.); return; }
+  // The blowhole: like the eye it was only painted on the model's texture, so it is made
+  // here, on top of the head on the middle line (Giacomo's choice). Not a flat dot: a
+  // dark opening, a little longer than wide, inside a raised lip. The lip is modelled,
+  // not drawn: the surface is tilted towards the opening on its inner slope and away
+  // from it on its outer one, so the light that shades the body shades it too, a bright
+  // side and a shadowed side, whichever way the whale is turned.
+  if (vModel.y > 0.05) {
+    vec2 from = (vModel.xz - BLOWHOLE) / BLOWHOLE_SIZE;
+    float hole = length(from);
+    if (hole < 1.) { gl_FragColor = on; return; }
+    if (hole < 2.8) {
+      float slope = hole < 1.7 ? -1.1 : 1.1 * (1. - (hole - 1.7) / 1.1);
+      vec2 out2 = from / hole;
+      n = normalize(n + slope * (out2.x * vAcross + out2.y * vAlong));
+    }
+  }
   // Light from the upper left, a little towards the viewer; four flat tones.
   float lit = dot(n, normalize(vec3(-0.5, 0.62, 0.6))) * 0.5 + 0.5;
   float tone = lit > 0.86 ? 0. : lit > 0.68 ? 0.27 : lit > 0.47 ? 0.52 : 0.9;
@@ -203,7 +255,7 @@ const mul4 = (a: Mat4, b: Mat4): Mat4 => {
   return m;
 };
 
-export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promise<WhaleRenderer | null> {
+export async function loadWhaleRenderer(url = "/models/sperm-whale-3.bin"): Promise<WhaleRenderer | null> {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: true });
   if (!gl) return null;
@@ -279,11 +331,19 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
     for (let j = 0; j < jointCount; j++) {
       let turn: Mat3;
       if (j === 0) turn = rotX(0);
-      else if (j <= SPINE_JOINTS) turn = mul3(rotY(pose.spineSide[j - 1] ?? 0), rotX(pose.spineUp[j - 1] ?? 0));
-      else {
+      // The head is in front of its joint, the tail behind its own: the same bend is the
+      // opposite turn.
+      else if (j === HEAD) turn = mul3(mul3(rotY(-pose.headSide), rotX(-pose.headUp)), rotZ(pose.headTilt));
+      else if (j < FLUKES) turn = mul3(rotY(pose.spineSide[j - SPINE] ?? 0), rotX(pose.spineUp[j - SPINE] ?? 0));
+      else if (j < FINS) {
+        // A blade gives at its tip and along its trailing edge.
+        const side = j === FLUKES ? -1 : 1;
+        turn = mul3(rotZ(side * pose.flukeCurl), rotX(pose.flukeCurl * 0.6));
+      } else {
         // Fins: the first is on the x < 0 side, the second mirrors it.
-        const side = j === SPINE_JOINTS + 1 ? -1 : 1;
-        turn = mul3(rotZ(side * pose.finLift), rotY(-side * pose.finSweep));
+        const k = j - FINS;
+        const side = k === 0 ? -1 : 1;
+        turn = mul3(mul3(rotZ(side * pose.finLift[k]), rotY(-side * pose.finSweep[k])), rotX(-pose.finTwist[k]));
       }
       const local = about(turn, pivot(j));
       world[j] = parents[j] < 0 ? local : mul4(world[parents[j]], local);
@@ -294,7 +354,7 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
 
   return {
     canvas,
-    draw(poses, { cols, rows, width, height, colour, side, ink, flat = false, smooth = false, outline = 1 }) {
+    draw(poses, { cols, rows, width, height, colour, side, ink, flat = false, smooth = false, outline = 1, hide = [] }) {
       if (canvas.width !== cols || canvas.height !== rows) {
         canvas.width = cols;
         canvas.height = rows;
@@ -306,19 +366,23 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
       gl.uniform1f(u.side, side === "air" ? 1 : -1);
       gl.uniform1f(u.smooth, smooth ? 1 : 0);
       const count = () => gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
-      for (const pose of poses) {
+      const shifts = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].slice(0, outline > 1 ? 8 : 4);
+      const place = (pose: WhalePose) => {
         skeleton(pose);
         // The canvas counts angles clockwise and y downwards; here y is up.
         gl.uniformMatrix3fv(u.turn, false, mul3(rotZ(-pose.heading), mul3(rotY(-pose.pitch), mul3(rotX(pose.roll), FROM_ABOVE))));
         gl.uniform2f(u.centre, (pose.x / width) * 2 - 1, 1 - (pose.y / height) * 2);
         gl.uniform2f(u.scale, (pose.half / width) * 2, (pose.half / height) * 2);
         gl.uniform1f(u.lift, pose.lift);
+      };
+      for (const pose of poses) {
+        place(pose);
 
         // The outline: the silhouette, one pixel out each way, laid down without depth.
         gl.uniform1f(u.mode, 1);
         gl.depthMask(false);
         gl.disable(gl.DEPTH_TEST);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].slice(0, outline > 1 ? 8 : 4)) {
+        for (const [dx, dy] of shifts) {
           gl.uniform2f(u.shift, (dx * outline * 2) / cols, (dy * outline * 2) / rows);
           count();
         }
@@ -329,6 +393,24 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale.bin"): Promis
         gl.uniform2f(u.shift, 0, 0);
         gl.uniform1f(u.mode, flat ? 1 : 0);
         count();
+      }
+      if (hide.length) {
+        // Cut out: the silhouette of each part in the air, outline and all, written as nothing.
+        gl.uniform1f(u.side, 1);
+        gl.uniform1f(u.ink, 0);
+        gl.uniform1f(u.mode, 1);
+        gl.depthMask(false);
+        gl.disable(gl.DEPTH_TEST);
+        for (const pose of hide) {
+          place(pose);
+          for (const [dx, dy] of [[0, 0], ...shifts]) {
+            gl.uniform2f(u.shift, (dx * outline * 2) / cols, (dy * outline * 2) / rows);
+            count();
+          }
+        }
+        gl.uniform2f(u.shift, 0, 0);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
       }
     },
     dispose() {

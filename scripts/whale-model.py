@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Turn the sperm whale model (binary FBX, one static mesh) into the small file the Home hero
-loads: public/models/sperm-whale.bin. Only the shape is kept (no textures, no UVs), and a
+loads: public/models/sperm-whale-3.bin. Only the shape is kept (no textures, no UVs), and a
 skeleton is added here, in code: the model comes without one.
 
     python3 scripts/whale-model.py "path/to/Grand cachalot_LODa.fbx"
@@ -118,39 +118,103 @@ def main(src, out):
     mid_y = (max(trunk) + min(trunk)) / 2
     points = [[x / half, (y - mid_y) / half, (z - mid_z) / half] for x, y, z in points]
 
-    # Spine: pivots on the body's centre line (the middle of its height where the pivot is).
     def centre_height(z):
         ys = [p[1] for p in points if abs(p[2] - z) < 0.04]
         return (max(ys) + min(ys)) / 2
 
-    pivots = [[0.0, 0.0, 0.0]] + [[0.0, centre_height(z), z] for z in SPINE]
-    parents = [-1] + list(range(len(SPINE)))
-    # Fins hang on the spine joint whose stretch of body they grow from.
-    fin_parent = 1 + max(k for k, z in enumerate(SPINE) if z >= FIN["z"][1] - 0.02)
+    # The chain along the body, front to back: the head's joint, then the spine. The stretch
+    # between the head and the first spine joint (the chest) is the root: it follows no
+    # joint, so the body bends away from its chest both ways, head and tail, as a whale's does.
+    chain = [HEAD] + BENT
+
+    def along_chain(z):
+        """Which two stretches a vertex lies between and how far into the second (0..1).
+        Stretch 0 is the head, 1 the chest, k + 1 the one behind spine joint k."""
+        if z >= chain[0]:
+            along = 0.5 - (z - chain[0]) / (chain[0] - chain[1])
+        elif z <= chain[-1]:
+            along = len(chain) - 0.5 + (chain[-1] - z) / (chain[-2] - chain[-1])
+        else:
+            k = max(i for i, pivot in enumerate(chain) if pivot >= z)
+            along = k + 0.5 + (chain[k] - z) / (chain[k] - chain[k + 1])
+        along = max(0.0, min(float(len(chain)), along))
+        a = min(int(along), len(chain) - 1)
+        u = along - a
+        # Eased, so a bend is spread round the joint and leaves no crease.
+        return a, a + 1, u * u * (3 - 2 * u)
+
+    # Joint numbers: 0 the chest (root), 1 the head, 2.. the spine.
+    joint_of = [1, 0] + [2 + k for k in range(len(SPINE))]
+
+    # The model's tail hangs (it was modelled in mid stroke): straighten it, so that the
+    # rest pose is a level whale and every stroke swings evenly either side of it. Each
+    # spine joint is turned by what its stretch of the centre line droops more than the
+    # one before, and the mesh is taken through that pose once, here.
+    marks = BENT + [-0.97]
+    heights = [centre_height(z) for z in marks]
+    droop = [math.atan2(heights[k + 1] - heights[k], marks[k] - marks[k + 1]) for k in range(len(BENT))]
+    lift = [-(droop[k] - (droop[k - 1] if k else 0.0)) for k in range(len(BENT))]
+
+    def turn_x(angle, pivot):
+        c, s = math.cos(angle), math.sin(angle)
+        return lambda q: [q[0], pivot[1] + c * (q[1] - pivot[1]) - s * (q[2] - pivot[2]), pivot[2] + s * (q[1] - pivot[1]) + c * (q[2] - pivot[2])]
+
+    def straighten(q, k):
+        """A point as spine joint k carries it (k = -1: not at all), and the angle it is turned by."""
+        angle = 0.0
+        for j in range(k, -1, -1):
+            q = turn_x(lift[j], [0.0, heights[j], BENT[j]])(q)
+            angle += lift[j]
+        return q, angle
+
+    def spin(n, angle):
+        c, s = math.cos(angle), math.sin(angle)
+        return [n[0], c * n[1] - s * n[2], s * n[1] + c * n[2]]
+
+    for i, q in enumerate(points):
+        a, b, w = along_chain(q[2])
+        (qa, ta), (qb, tb) = straighten(q, a - 2), straighten(q, b - 2)
+        points[i] = [qa[c] + (qb[c] - qa[c]) * w for c in range(3)]
+        na, nb = spin(normals[i], ta), spin(normals[i], tb)
+        normals[i] = [na[c] + (nb[c] - na[c]) * w for c in range(3)]
+    print("z now", min(q[2] for q in points), "to", max(q[2] for q in points))
+    print("straightened: joint angles", " ".join(f"{math.degrees(v):+.1f}" for v in lift))
+
+    # The skeleton proper, on the straightened body: its joints sit where that body needs
+    # them (it is longer, lying straight), pivots on its centre line.
+    chain = [HEAD] + SPINE
+    pivots = [[0.0, 0.0, 0.0], [0.0, centre_height(HEAD), HEAD]] + [[0.0, centre_height(z), z] for z in SPINE]
+    parents = [-1, 0] + [0] + [2 + k for k in range(len(SPINE) - 1)]
+    last = 1 + len(SPINE)
+    # The fluke blades hang on the last spine joint, one each side, so their tips can give.
+    fluke_y = centre_height(FLUKE["z"] - 0.1)
+    first_fluke = len(pivots)
+    for side in (-1, 1):
+        pivots.append([side * FLUKE["out"][0], fluke_y, FLUKE["z"]])
+        parents.append(last)
+    # Fins hang on the stretch of body they grow from.
+    fin_stretch = max(i for i, z in enumerate(chain) if z >= FIN["z"][1] - 0.02) + 1
+    first_fin = len(pivots)
     for side in (-1, 1):
         pivots.append([side * FIN["root"][0], FIN["root"][1], FIN["root"][2]])
-        parents.append(fin_parent)
+        parents.append(joint_of[fin_stretch])
 
     skin, counts = [], [0.0] * len(pivots)
     for x, y, z in points:
-        # Position along the chain of spine joints: k - 0.5 at pivot k, k midway to the next.
-        if z >= SPINE[0]:
-            along = 0.5 - (z - SPINE[0]) / (SPINE[0] - SPINE[1])
-        elif z <= SPINE[-1]:
-            along = len(SPINE) - 0.5 + (SPINE[-1] - z) / (SPINE[-2] - SPINE[-1])
-        else:
-            k = max(i for i, pivot in enumerate(SPINE) if pivot >= z)
-            along = k + 0.5 + (SPINE[k] - z) / (SPINE[k] - SPINE[k + 1])
-        along = max(0.0, min(float(len(SPINE)), along))
-        a = min(int(along), len(SPINE) - 1)
-        b, weight = a + 1, along - a
-        fin = 0.0
+        sa, sb, weight = along_chain(z)
+        a, b = joint_of[sa], joint_of[sb]
+        part, joint = 0.0, 0
         if FIN["z"][0] <= z <= FIN["z"][1] and FIN["y"][0] <= y <= FIN["y"][1]:
-            fin = max(0.0, min(1.0, (abs(x) - FIN["out"][0]) / (FIN["out"][1] - FIN["out"][0])))
-        if fin > 0:
-            # The fin, and under it whichever spine joint holds this vertex more.
+            part = max(0.0, min(1.0, (abs(x) - FIN["out"][0]) / (FIN["out"][1] - FIN["out"][0])))
+            joint = first_fin + (0 if x < 0 else 1)
+        elif z <= FLUKE["z"]:
+            part = max(0.0, min(1.0, (abs(x) - FLUKE["out"][0]) / (FLUKE["out"][1] - FLUKE["out"][0])))
+            part = part * part * (3 - 2 * part) * FLUKE["give"]
+            joint = first_fluke + (0 if x < 0 else 1)
+        if part > 0:
+            # The fin or blade, and under it whichever body joint holds this vertex more.
             a = b if weight > 0.5 else a
-            b, weight = len(SPINE) + (1 if x < 0 else 2), fin
+            b, weight = joint, part
         counts[a] += 1 - weight
         counts[b] += weight
         skin.append((a, b, round(weight * 255)))
@@ -160,7 +224,9 @@ def main(src, out):
         blob += struct.pack("<3f", *pivot)
     blob += struct.pack("<%di" % len(parents), *parents)
     for q in points:
-        blob += struct.pack("<3h", *(max(-32767, min(32767, round(c * 32767))) for c in q))
+        # The straightened tail reaches a little past -1: positions are stored over REACH.
+        assert all(abs(c) <= REACH for c in q), q
+        blob += struct.pack("<3h", *(round(c / REACH * 32767) for c in q))
     for n in normals:
         length = math.hypot(*n) or 1
         blob += struct.pack("<4b", *(round(c / length * 127) for c in n), 0)
@@ -173,12 +239,23 @@ def main(src, out):
         print(f"  joint {k:2d}  parent {parents[k]:2d}  pivot {pivot[0]:+.3f} {pivot[1]:+.3f} {pivot[2]:+.3f}  vertices {share:7.1f}")
 
 
-# Where the spine joints sit along the body (z), chest to fluke root.
-SPINE = [0.45, 0.2, -0.05, -0.28, -0.48, -0.64, -0.78, -0.88]
+# Where the head hinges on the chest, and where the spine joints sit along the body (z),
+# chest to fluke root. A sperm whale's head is a third of it.
+HEAD = 0.5
+# What a stored position of 1 stands for (the loader multiplies by the same).
+REACH = 1.25
+# BENT: the joints the modelled (hanging) tail is straightened about; SPINE: the joints of
+# the skeleton, on the straightened body, closer together towards the flukes, where a
+# whale bends most.
+BENT = [0.22, 0.02, -0.18, -0.36, -0.52, -0.66, -0.78, -0.88]
+SPINE = [0.22, 0.0, -0.22, -0.44, -0.64, -0.81, -0.94, -1.04]
 # The side fins, found by measuring the mesh: the stretch of body they grow from (z), their
 # height on the flank (y), how far from the middle the fin starts and is wholly fin (|x|),
 # and where it hinges.
 FIN = {"z": (-0.1, 0.2), "y": (-0.17, -0.03), "out": (0.165, 0.195), "root": (0.16, -0.11, 0.08)}
+# The fluke blades: behind this z, from the stock outwards (|x| where a blade starts and
+# is wholly blade), and how much of a blade's own joint its tip follows at most.
+FLUKE = {"z": -1.02, "out": (0.05, 0.21), "give": 0.9}
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(__file__).resolve().parent.parent / "public/models/sperm-whale.bin")
+    main(sys.argv[1], Path(__file__).resolve().parent.parent / "public/models/sperm-whale-3.bin")
