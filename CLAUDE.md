@@ -74,3 +74,7 @@ Personal site of Giacomo Ravetta. Astro 7 + Tailwind 4 + GSAP + Three.js (backgr
 - Never put a CSS `transition` on an element GSAP tweens with `autoAlpha`/`from`: the tween settles at opacity 0 and the element stays hidden.
 - Kill in-flight tweens (`gsap.killTweensOf`) before staggered enter/leave tweens, otherwise late-starting staggered pieces are left behind.
 - Wrap pointer effects in `gsap.matchMedia()` gated on `(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)` and return a cleanup function.
+
+## Favicon
+
+- A 1-bit pixel sperm whale, black on the site's yellow, on a 16 x 16 grid (2026-12-04; it replaced Astro's default logo; I chose the whale over initials, Giacomo has not judged it yet). `python3 -I -B scripts/favicon.py` writes `public/favicon.svg`, `public/favicon.ico` (16, 32, 48 px) and `public/apple-touch-icon.png` (180 px); the drawing is the `WHALE` grid at the top of the script. Linked in `BaseLayout.astro`.

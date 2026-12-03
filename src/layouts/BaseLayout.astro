@@ -58,7 +58,11 @@ const jsonLd = structuredData({ lang, route, site, title: route === "home" ? ful
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f9dc4a" />
+    <!-- A pixel sperm whale, made by scripts/favicon.py: the SVG for browsers that take one,
+         the .ico for the rest, the PNG for an iPhone's home screen. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="generator" content={Astro.generator} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
