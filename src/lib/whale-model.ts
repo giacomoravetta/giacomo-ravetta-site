@@ -109,7 +109,14 @@ void main() {
 }`;
 
 const FRAGMENT = `
+// Full precision where the chip has it. On phones "mediump" is a 16-bit float: the dither
+// below squares the pixel's row number, which then overflows, the pattern collapses to
+// zero and every pixel takes ink: a solid black whale.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec3 uColour;
 uniform float uInk;
 uniform float uMode;   // 0 shaded, 1 flat
@@ -154,7 +161,9 @@ void main() {
   if (uSmooth > 0.5) tone = clamp(1.02 - lit * 1.08, 0.07, 0.74);
   // Blank pixels are written too (not skipped), so the outline underneath and whatever
   // part of the body is behind do not show through the pattern.
-  gl_FragColor = tone > bayer4(gl_FragCoord.xy) + 0.01 ? on : vec4(0.);
+  // The pattern repeats every 4 pixels: only the place within one tile goes into it, so
+  // the numbers stay small whatever the precision.
+  gl_FragColor = tone > bayer4(mod(floor(gl_FragCoord.xy), 4.)) + 0.01 ? on : vec4(0.);
 }`;
 
 /** 3 x 3 rotations as column-major arrays of nine, and their product. */

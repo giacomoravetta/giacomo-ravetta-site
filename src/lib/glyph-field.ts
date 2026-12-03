@@ -44,7 +44,9 @@
  * phone's address bar, the font arriving) rebuilds the grid without starting the whales
  * over.
  *
- * Dependency-free: one 2D canvas, plus the model's own small WebGL canvas copied onto it.
+ * Dependency-free: three canvases stacked in the page (the model's WebGL canvas, the
+ * characters, and a top layer for what is out of the water), so that an ordinary frame
+ * copies nothing between them; see `step`.
  * No whales until the model is in, or if WebGL is missing.
  * `still`: one frame, no movement (reduced motion). Previews: `?t=<seconds>` freezes the
  * drift at that moment; `?breach=<0..1>` also shows one whale that far through a breach;
@@ -240,6 +242,16 @@ export function initGlyphField(
   /** The characters are drawn on a layer of their own, renewed at their own slower beat. */
   const surface = document.createElement("canvas");
   const sea = surface.getContext("2d")!;
+  // It goes in the page, under this module's canvas and styled like it.
+  surface.className = canvas.className;
+  surface.setAttribute("aria-hidden", "true");
+  canvas.before(surface);
+  /** Whether the top canvas has anything on it (it is only cleared when it has). */
+  let painted = true;
+  /** Frame cost (ms, smoothed), whether the device is struggling, and the frame toggle used then. */
+  let cost = 0;
+  let labouring = false;
+  let turn = false;
   let resizeTimer = 0;
 
   const pick = () => Math.floor(Math.random() * GLYPHS.length);
@@ -589,12 +601,11 @@ export function initGlyphField(
     };
   }
 
-  /** Draw whales through the model, one side of the water line, and copy them onto the hero pixel for pixel. */
-  function render(poses: WhalePose[], side: "water" | "air", inkOfPass: number, { flat = false, alpha = 1 } = {}) {
-    if (!model || !poses.length) return;
+  /** What every pass through the model has in common. */
+  function pass(side: "water" | "air", inkOfPass: number, flat = false) {
     const across = Math.ceil(builtW * fine);
     const down = Math.ceil(builtH * fine);
-    model.draw(poses, {
+    return {
       cols: across,
       rows: down,
       width: across / fine,
@@ -606,10 +617,36 @@ export function initGlyphField(
       // The full rendering at every distance: graded shading and an outline that keeps its weight.
       smooth: true,
       outline: Math.max(1, Math.round(fine * 0.75)),
-    });
+    } as const;
+  }
+
+  /**
+   * Draw whales through the model and copy them onto the top layer. Only the box the
+   * whales are in is copied: reading a WebGL canvas back is the dearest thing here
+   * (dearest of all in Safari), and its cost goes with the area.
+   */
+  function copy(poses: WhalePose[], side: "water" | "air", inkOfPass: number, { flat = false, alpha = 1 } = {}) {
+    if (!model || !poses.length) return;
+    model.draw(poses, pass(side, inkOfPass, flat));
+    let left = builtW;
+    let top = builtH;
+    let right = 0;
+    let bottom = 0;
+    for (const body of poses) {
+      const reach = body.half * 1.7;
+      left = Math.min(left, body.x - reach);
+      top = Math.min(top, body.y - reach);
+      right = Math.max(right, body.x + reach);
+      bottom = Math.max(bottom, body.y + reach);
+    }
+    left = Math.max(0, Math.floor(left));
+    top = Math.max(0, Math.floor(top));
+    const wide = Math.min(builtW, Math.ceil(right)) - left;
+    const high = Math.min(builtH, Math.ceil(bottom)) - top;
+    if (wide <= 0 || high <= 0) return;
     ctx!.globalAlpha = alpha;
     ctx!.imageSmoothingEnabled = false;
-    ctx!.drawImage(model.canvas, 0, 0, across / fine, down / fine);
+    ctx!.drawImage(model.canvas, left * fine, top * fine, wide * fine, high * fine, left, top, wide, high);
     ctx!.globalAlpha = 1;
   }
 
@@ -672,6 +709,13 @@ export function initGlyphField(
   /**
    * One frame at `t` seconds. The whales and the spray move on every frame, so they glide;
    * the characters keep their slower tick (`STEP`) on their own layer.
+   *
+   * Three canvases lie over one another in the page, so that an ordinary frame copies
+   * nothing: the model's own WebGL canvas at the bottom (the whales under water), the
+   * characters above it, and this module's canvas on top, empty unless something is out
+   * of the water or spray is flying. While a whale is out, the characters are drawn on
+   * the top canvas instead (and their own layer hidden), because the whale has to cover
+   * the ones behind it.
    */
   function step(t: number) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
@@ -681,48 +725,71 @@ export function initGlyphField(
     lastT = t;
     if (lastTide < 0 || t - lastTide >= STEP) tide(t);
 
-    ctx!.clearRect(0, 0, builtW, builtH);
+    // The deepest first.
+    const poses = pod.map((whale) => leap(whale, t)).sort((a, b) => a.lift - b.lift);
+    // Those with any part above the surface: the snout of one turned upwards, or the back
+    // of one swimming right at the surface.
+    const out = model ? poses.filter((body) => body.lift + Math.abs(Math.sin(body.pitch)) + 0.22 > 0) : [];
+
+    if (painted) ctx!.clearRect(0, 0, builtW, builtH);
+    painted = out.length > 0 || spray.length > 0;
+    surface.style.visibility = out.length ? "hidden" : "";
     ctx!.fillStyle = ink;
 
-    // Under the surface: every whale, or as much of it as is under, the deepest first.
-    const poses = pod.map((whale) => leap(whale, t)).sort((a, b) => a.lift - b.lift);
-    render(poses, "water", WATER_INK);
-
-    // The surface: the characters.
-    ctx!.drawImage(surface, 0, 0, builtW, builtH);
-
-    // Above the surface: whatever part of a jumping whale is out, and its shadow on the water.
-    for (const body of poses) {
-      if (body.lift < -1.1) continue; // wholly under, snout included
-      const height = Math.max(0, body.lift + 0.12) * 1.7;
-      render([{ ...body, x: body.x + height * body.half * 0.28, y: body.y + height * body.half * 0.36 }], "air", 1, { flat: true, alpha: SHADOW_INK });
-      // Whatever is behind the part in the air is covered.
+    if (out.length) {
+      ctx!.drawImage(surface, 0, 0, builtW, builtH);
+      // Their shadows on the water, all in one pass; then whatever is behind the parts in
+      // the air is covered; then the parts themselves.
+      copy(
+        out.map((body) => {
+          const height = Math.max(0, body.lift + 0.12) * 1.7;
+          return { ...body, x: body.x + height * body.half * 0.28, y: body.y + height * body.half * 0.36 };
+        }),
+        "air",
+        1,
+        { flat: true, alpha: SHADOW_INK },
+      );
       ctx!.globalCompositeOperation = "destination-out";
-      render([body], "air", 1, { flat: true });
+      copy(out, "air", 1, { flat: true });
       ctx!.globalCompositeOperation = "source-over";
-      render([body], "air", AIR_INK);
+      copy(out, "air", AIR_INK);
     }
 
-    // Spray, over everything: square drops on the whales' pixel grid, large at first,
-    // then small, each winking out at its own moment.
-    ctx!.globalAlpha = AIR_INK;
-    for (const drop of spray) {
-      const age = (t - drop.born) / drop.life;
-      if (age > 0.45 + drop.seed * 0.55) continue;
-      const size = pixel * (age < 0.3 + drop.seed * 0.3 ? 2 : 1);
-      ctx!.fillRect(Math.round(drop.x / pixel) * pixel, Math.round(drop.y / pixel) * pixel, size, size);
+    // Spray, over everything: square drops, large at first, then small, each winking out
+    // at its own moment.
+    if (spray.length) {
+      ctx!.globalAlpha = AIR_INK;
+      for (const drop of spray) {
+        const age = (t - drop.born) / drop.life;
+        if (age > 0.45 + drop.seed * 0.55) continue;
+        const size = pixel * (age < 0.3 + drop.seed * 0.3 ? 2 : 1);
+        ctx!.fillRect(Math.round(drop.x / pixel) * pixel, Math.round(drop.y / pixel) * pixel, size, size);
+      }
+      ctx!.globalAlpha = 1;
     }
-    ctx!.globalAlpha = 1;
+
+    // Last, under the surface: every whale, or as much of it as is under. This pass stays
+    // on the model's canvas, which is in the page: it is shown as it is, not copied.
+    model?.draw(poses, pass("water", WATER_INK));
   }
 
   function frame(at: number) {
     raf = 0;
     if (!alive || !visible) return;
+    raf = requestAnimationFrame(frame);
+    // A device that cannot keep up draws every other frame: half the work, and whales
+    // this slow still glide at thirty frames a second.
+    turn = !turn;
+    if (labouring && turn) return;
     // After a pause (off screen, tab in the background) the clock picks up where it was.
     clock += lastFrame ? Math.min(0.1, (at - lastFrame) / 1000) : 0;
     lastFrame = at;
+    const began = performance.now();
     step(clock);
-    raf = requestAnimationFrame(frame);
+    // How long a frame takes, smoothed; with a gap between the two limits so it does not flicker between rates.
+    cost += (performance.now() - began - cost) * 0.05;
+    if (cost > 9) labouring = true;
+    else if (cost < 3.5) labouring = false;
   }
   function run() {
     if (!raf && alive && visible) raf = requestAnimationFrame(frame);
@@ -730,14 +797,30 @@ export function initGlyphField(
 
   build();
 
-  // The whales arrive when their model does (72 kB); a still frame is drawn again then.
-  loadWhaleRenderer()
-    .then((loaded) => {
-      if (!alive) return loaded?.dispose();
-      model = loaded;
-      if (frozen) step(openingAt ?? frozenAt ?? 0);
-    })
-    .catch(() => {});
+  // The whales arrive when their model does (77 kB); a still frame is drawn again then.
+  // The model's canvas goes in the page, at the bottom of the three layers. A phone may
+  // take the graphics context away (a tab left in the background): then it is fetched and
+  // set up afresh.
+  function summon() {
+    loadWhaleRenderer()
+      .then((loaded) => {
+        if (!alive || !loaded) return loaded?.dispose();
+        model = loaded;
+        loaded.canvas.className = canvas.className;
+        loaded.canvas.style.imageRendering = "pixelated";
+        loaded.canvas.setAttribute("aria-hidden", "true");
+        surface.before(loaded.canvas);
+        loaded.canvas.addEventListener("webglcontextlost", (event) => {
+          event.preventDefault();
+          loaded.canvas.remove();
+          if (model === loaded) model = null;
+          if (alive) summon();
+        });
+        if (frozen) step(openingAt ?? frozenAt ?? 0);
+      })
+      .catch(() => {});
+  }
+  summon();
 
   if (frozen) {
     // The font may not be in yet: draw now and again once it is.
@@ -750,7 +833,9 @@ export function initGlyphField(
     return {
       stop() {
         alive = false;
+        model?.canvas.remove();
         model?.dispose();
+        surface.remove();
         ctx.clearRect(0, 0, builtW, builtH);
       },
     };
@@ -782,7 +867,9 @@ export function initGlyphField(
       clearTimeout(resizeTimer);
       seen.disconnect();
       resized.disconnect();
+      model?.canvas.remove();
       model?.dispose();
+      surface.remove();
       ctx.clearRect(0, 0, builtW, builtH);
     },
   };
