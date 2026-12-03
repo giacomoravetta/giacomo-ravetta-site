@@ -28,17 +28,21 @@ const t = useTranslations(lang);
 ---
 
 <section
-  class="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-[var(--header-h)] md:-mt-[var(--header-h)]"
+  class="relative flex min-h-svh flex-col items-center justify-center px-6 py-[var(--header-h)] md:-mt-[var(--header-h)]"
   data-hero
 >
   <!-- Glyph field: the glitch's characters as water, whales underneath (glyph-field.ts). -->
   <canvas class="pointer-events-none absolute inset-0 -z-10 h-full w-full" aria-hidden="true" data-hero-field></canvas>
-  <!-- No plate behind the slogan: it sits straight on the colour wash (Giacomo, 2026-12-02). -->
+  <!-- The slogan has black behind its text only, line by line, not a plate the size of the
+       whole block (Giacomo, 2026-12-03), with the letters cut out of it: white on black,
+       multiplied onto what is behind, so the letters show the colour wash and the sea of
+       characters, which now runs on under the slogan. The section must not isolate, or the
+       letters would have nothing to blend with. -->
   <h1
-    class="w-fit max-w-[7.9em] max-lg:max-w-[5.6em] font-terminal text-[clamp(2.75rem,min(8.5vw,15svh),8.5rem)] max-lg:text-[clamp(2.75rem,13dvw,7rem)] leading-[0.92] tracking-tight text-balance text-center"
+    class="text-white mix-blend-multiply w-fit max-w-[7.9em] max-lg:max-w-[5.6em] font-terminal text-[clamp(2.75rem,min(8.5vw,15svh),8.5rem)] max-lg:text-[clamp(2.75rem,13dvw,7rem)] leading-[0.92] tracking-tight text-balance text-center"
     data-hero-quote
   >
-    {t("home.heading")}
+    <span class="hero-plate-text">{t("home.heading")}</span>
   </h1>
 </section>
 
@@ -97,6 +101,25 @@ const t = useTranslations(lang);
   .svc-link:focus-visible {
     background: transparent;
     color: var(--color-foreground);
+  }
+  /* Black behind the slogan's text only. Before the lines are split (and with reduced
+     motion, where they never are) the text itself carries it, line by line; once split,
+     each line's mask does (set by the script below), hugging that line. */
+  .hero-plate-text {
+    background: var(--color-foreground);
+    padding-inline: 0.14em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  :global(.hero-split .hero-plate-text) {
+    background: none;
+    padding: 0;
+  }
+  :global(.hero-plate) {
+    width: fit-content;
+    margin-inline: auto;
+    padding-inline: 0.14em;
+    background: var(--color-foreground);
   }
   /* Hollow block cursor after the hero slogan (added by the script below, so not scoped). */
   :global(.hero-cursor) {
@@ -162,6 +185,9 @@ const t = useTranslations(lang);
         onSplit(self) {
           const size = parseFloat(getComputedStyle(quote).fontSize);
           chars = self.chars as HTMLElement[];
+          // Black behind each line, as wide as that line.
+          quote.classList.add("hero-split");
+          for (const mask of self.masks) mask.classList.add("hero-plate");
           for (const el of chars) {
             el.dataset.char = el.textContent ?? "";
             el.style.width = `${el.getBoundingClientRect().width / size}em`;
@@ -202,6 +228,7 @@ const t = useTranslations(lang);
     return () => {
       alive = false;
       split?.revert();
+      quote?.classList.remove("hero-split");
       field?.stop();
     };
   });

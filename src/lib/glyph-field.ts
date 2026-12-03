@@ -3,7 +3,8 @@
  * grid of the code characters the slogan glitches through (`01<>/[]{}#*=+-_`), in faint
  * see-through ink. It is full from edge to edge (no empty stretches), and a swell runs
  * through it: crest lines of darker, restless characters travelling down the screen, with
- * paler, sparser troughs between them. Only a narrow margin round the slogan is kept clear.
+ * paler, sparser troughs between them. It runs on under the slogan too, which is a black
+ * plate with its letters cut out, so the sea shows through them.
  *
  * Whales swim underneath it: a rigged 3D model of a sperm whale (`whale-model.ts`), seen
  * from above and drawn finely (one whale pixel per CSS pixel): dithered, shaded smoothly
@@ -69,18 +70,18 @@ const RING_SPEED = 13;
 const RING_WIDTH = 1.5;
 const SPLASH_OUT = 3.5;
 const SPLASH_BACK = 8;
-/** Cells kept empty around the slogan, then this many more over which the field fades in. */
-const CLEAR_MARGIN = 0.35;
-const CLEAR_FADE = 1.6;
+/** In parts of a jump: how long before the head comes through the water heaves over it,
+ *  how long after the landing the water jumps up again, and how long the foam stays. */
+const SWELLING = 0.07;
+const AGAIN = 0.045;
+const FOAM = 0.16;
 
 /** Whales. Ink under water (at the surface; it thins with depth) and in the air; the shadow on the water. */
 const WATER_INK = 0.36;
 const AIR_INK = 0.94;
 const SHADOW_INK = 0.16;
-/** A jump: how long it lasts (s), and the moments (0..1 of it) the head comes through and the body lands. */
+/** A jump: how long it lasts (s). */
 const BREACH = 9;
-const BREACH_OUT = 0.36;
-const BREACH_LAND = 0.68;
 /** How deep (0..1) a whale has to be to be out of sight: a jump only starts from there. */
 const UNSEEN = 0.9;
 /** The depth it settles at after a jump, and the fastest its depth changes (per second). */
@@ -91,22 +92,115 @@ const SEA_BED = -2.4;
 /** Seconds between one whale's jumps: at least, and the random extra. */
 const BREACH_EVERY = 9;
 const BREACH_SPREAD = 9;
+
 /**
- * A value that moves through keyframes `[moment, value, ease]`. The ease is how it arrives
- * at that key: "in" gathers speed (a fall), "out" starts fast and settles (a plunge slowed
- * by the water), nothing eases both ways.
+ * A value that moves through keyframes `[moment, value]` on one smooth curve (a monotone
+ * cubic): its speed carries across every key, so nothing stops and starts on the way,
+ * and it never swings past a key. It rests at the first and last key, at a key marked
+ * "hold", and wherever it turns back.
  */
-type Key = [number, number, ("in" | "out")?];
+type Key = [number, number, "hold"?];
 function through(k: number, keys: Key[]) {
+  const last = keys.length - 1;
   if (k <= keys[0][0]) return keys[0][1];
-  for (let i = 1; i < keys.length; i++) {
-    if (k <= keys[i][0]) {
-      const u = (k - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]);
-      const e = keys[i][2] === "in" ? u * u : keys[i][2] === "out" ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u);
-      return keys[i - 1][1] + (keys[i][1] - keys[i - 1][1]) * e;
-    }
+  if (k >= keys[last][0]) return keys[last][1];
+  let i = 0;
+  while (k > keys[i + 1][0]) i++;
+  const slope = (j: number) => (keys[j + 1][1] - keys[j][1]) / (keys[j + 1][0] - keys[j][0]);
+  const speed = (j: number) => {
+    if (j === 0 || j === last || keys[j][2] === "hold") return 0;
+    const before = slope(j - 1);
+    const after = slope(j);
+    if (before * after <= 0) return 0;
+    const h0 = keys[j][0] - keys[j - 1][0];
+    const h1 = keys[j + 1][0] - keys[j][0];
+    return (3 * (h0 + h1)) / ((2 * h1 + h0) / before + (h1 + 2 * h0) / after);
+  };
+  const h = keys[i + 1][0] - keys[i][0];
+  const u = (k - keys[i][0]) / h;
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (
+    (2 * u3 - 3 * u2 + 1) * keys[i][1] +
+    (u3 - 2 * u2 + u) * h * speed(i) +
+    (-2 * u3 + 3 * u2) * keys[i + 1][1] +
+    (u3 - u2) * h * speed(i + 1)
+  );
+}
+const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/**
+ * The height of a jumping whale's middle, worked out rather than keyed, so that it moves
+ * as a heavy body does (moments are 0..1 of the jump, heights half-lengths above the
+ * surface). Three stretches, each starting at the speed the last one ended with:
+ *   the climb    from rest on the sea bed, speeding up evenly under its own strokes
+ *                until the head is well out (`PUSH_TO`);
+ *   the flight   one parabola: fastest as it leaves, slowing to the top (`APEX`, about
+ *                two thirds of the body out), falling back as fast as it rose;
+ *   the plunge   it enters at the speed it fell with and the water slows it, down to
+ *                the depth it settles at.
+ * When the snout comes through (`BREACH_OUT`) and when the body lands (`BREACH_LAND`)
+ * follow from this, so the splashes are where and when the water is really broken.
+ */
+const JUMP_TURN = 0.06;
+const JUMP_CLIMB = 0.3;
+const PUSH_TO = -0.6;
+const APEX = 0.36;
+const LAND_AT = 0.06;
+const DRAG = 14;
+const CLIMB = PUSH_TO - SEA_BED;
+const EXIT_SPEED = (2 * CLIMB) / JUMP_CLIMB;
+const GRAVITY = EXIT_SPEED ** 2 / (2 * (APEX - PUSH_TO));
+const JUMP_PUSH = JUMP_TURN + JUMP_CLIMB;
+const JUMP_APEX = JUMP_PUSH + EXIT_SPEED / GRAVITY;
+const BREACH_OUT = JUMP_TURN + JUMP_CLIMB * Math.sqrt((-1 - SEA_BED) / CLIMB);
+const BREACH_LAND = JUMP_APEX + Math.sqrt((2 * (APEX - LAND_AT)) / GRAVITY);
+const LAND_SPEED = GRAVITY * (BREACH_LAND - JUMP_APEX);
+const AFTER = -0.3 + AFTER_JUMP * (SEA_BED + 0.3);
+function rise(k: number) {
+  if (k <= JUMP_TURN) return SEA_BED;
+  if (k < JUMP_PUSH) return SEA_BED + CLIMB * ((k - JUMP_TURN) / JUMP_CLIMB) ** 2;
+  if (k < BREACH_LAND) {
+    const air = k - JUMP_PUSH;
+    return PUSH_TO + EXIT_SPEED * air - (GRAVITY * air * air) / 2;
   }
-  return keys[keys.length - 1][1];
+  const wet = k - BREACH_LAND;
+  const above = LAND_AT - AFTER;
+  return AFTER + (above + (DRAG * above - LAND_SPEED) * wet) * Math.exp(-DRAG * wet) * (1 - smooth((k - 0.85) / 0.15));
+}
+
+/**
+ * Snout towards the viewer (radians) through a jump. Upright for the climb; it starts to
+ * lean with the last strokes, and then goes over like a falling mast, slowly at first and
+ * ever faster, its tail still in the water, until it lies nearly flat as it lands; the
+ * water stops the turn, its head dips under, and it levels.
+ */
+const UPRIGHT = 1.5;
+const PITCH: Key[] = [
+  [0, 0],
+  [JUMP_TURN, UPRIGHT, "hold"],
+  [0.26, UPRIGHT, "hold"],
+  [0.34, 1.36],
+  [0.44, 1.16],
+  [0.52, 0.84],
+  [0.57, 0.5],
+  [BREACH_LAND, 0.14],
+  [0.68, -0.14],
+  [0.76, -0.2],
+  [0.9, -0.05],
+  [1, 0],
+];
+/** How fast that is changing (per jump). */
+const tipping = (k: number) => (through(k + 0.004, PITCH) - through(k - 0.004, PITCH)) / 0.008;
+/** It goes over about a point this far behind its middle (half-lengths), not about its
+ *  middle: so, leaning forward, the whole body is carried forward. */
+const PIVOT = 0.4;
+/** How far forward of its place a jumping whale is drawn (half-lengths). */
+const carried = (k: number) => (k < JUMP_TURN ? 0 : PIVOT * (Math.cos(through(k, PITCH)) - Math.cos(UPRIGHT)));
+/** The blow of the landing, running down the body and dying away: 0 before joint `j` feels it. */
+function jolt(k: number, j = 0) {
+  const since = k - BREACH_LAND - j * 0.004;
+  return since <= 0 ? 0 : Math.exp(-since / 0.045) * Math.sin((since / 0.075) * Math.PI * 2);
 }
 
 /**
@@ -129,7 +223,7 @@ function through(k: number, keys: Key[]) {
 // `phone`: where it starts on a narrow screen, where the course is steep and each whale
 // needs a lane of its own across it to keep clear of the others.
 const OPENING: { x: number; y: number; phone?: { x: number; y: number }; size: number; pace: number; phase: number; depth: Key[] }[] = [
-  { x: 0.68, y: 0.82, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1], [9, 0.28], [12.5, -0.1], [22, -0.11]] },
+  { x: 0.61, y: 0.86, size: 1.38, pace: 1.4, phase: 2, depth: [[0, 1], [9, 0.28], [12.5, -0.1], [22, -0.11]] },
   { x: 0.14, y: 0.9, phone: { x: 0.02, y: 0.64 }, size: 1, pace: 2, phase: 0.6, depth: [[4.5, 1], [9.5, -0.09], [22, -0.12]] },
   { x: 0.03, y: 0.68, phone: { x: 0.78, y: 0.93 }, size: 0.45, pace: 2.7, phase: 4.1, depth: [[6.4, 1], [9.8, -0.1], [22, -0.08]] },
   { x: 0.3, y: 1, size: 0.68, pace: 2.3, phase: 5.3, depth: [[5.4, 1], [10.6, -0.08], [22, -0.11]] },
@@ -143,7 +237,7 @@ const OPENING_ENDS = 22;
 /** How much each spine joint swings in a tail stroke, chest to flukes (radians). */
 const STROKE = [0.02, 0.035, 0.05, 0.07, 0.1, 0.13, 0.17, 0.3];
 
-/** A drop of spray (thrown up by a landing): where it is and how fast it goes (CSS pixels), when it was thrown and how long it lasts. */
+/** A drop of spray (thrown up where a whale breaks the water): where it is and how fast it goes (CSS pixels), when it was thrown and how long it lasts. */
 interface Drop {
   x: number;
   y: number;
@@ -291,16 +385,14 @@ export function initGlyphField(
     glyph = new Uint8Array(n);
     open = new Float32Array(n);
 
-    // The clearing: nothing on the slogan or right beside it, then the field fades in.
+    // No clearing: the sea runs on under the slogan, which is a black plate with its
+    // letters cut out of it (Giacomo, 2026-12-03). Its box is still kept: no jump there.
     const q = quote.getBoundingClientRect();
     slogan = { left: q.left - box.left, right: q.right - box.left, top: q.top - box.top, bottom: q.bottom - box.top };
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const i = y * cols + x;
-        const dx = Math.max(slogan.left / cell - (x + 0.5), 0, x + 0.5 - slogan.right / cell);
-        const dy = Math.max(slogan.top / cell - (y + 0.5), 0, y + 0.5 - slogan.bottom / cell);
-        const k = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - CLEAR_MARGIN) / CLEAR_FADE));
-        open[i] = k * k * (3 - 2 * k);
+        open[i] = 1;
         threshold[i] = Math.random();
         glyph[i] = pick();
       }
@@ -422,44 +514,85 @@ export function initGlyphField(
   function canBreach(whale: Whale) {
     const edge = whale.half * 0.5;
     if (whale.x < edge || whale.x > builtW - edge || whale.y < edge * 0.6 || whale.y > builtH - edge * 0.6) return false;
-    const dx = Math.max(slogan.left - whale.x, 0, whale.x - slogan.right);
-    const dy = Math.max(slogan.top - whale.y, 0, whale.y - slogan.bottom);
-    return Math.hypot(dx, dy) > whale.half * 0.85;
+    // Clear of the slogan both where it comes up and where it comes down.
+    const down = middle(whale, BREACH_LAND);
+    return [whale, down].every((at) => {
+      const dx = Math.max(slogan.left - at.x, 0, at.x - slogan.right);
+      const dy = Math.max(slogan.top - at.y, 0, at.y - slogan.bottom);
+      return Math.hypot(dx, dy) > whale.half * 0.85;
+    });
   }
 
-  /** A ring on the surface where the whale is; `hard` also throws up the characters around it at once. */
-  function splash(whale: Whale, t: number, reach: number, hard = false) {
-    const x = whale.x / cell;
-    const y = whale.y / cell;
-    rings.push({ x, y, t0: t, reach });
-    if (!hard) return;
-    // A second, wider ring just behind the first, the characters around thrown up at once,
-    // and spray flying out along the whole length of the body.
-    rings.push({ x, y, t0: t + 0.3, reach: reach * 1.5 });
-    const wet = (whale.half / cell) * 0.75;
-    for (let cy = Math.max(0, Math.floor(y - wet)); cy < Math.min(rows, y + wet); cy++) {
-      for (let cx = Math.max(0, Math.floor(x - wet)); cx < Math.min(cols, x + wet); cx++) {
-        const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / wet;
-        if (d < 1) heat[cy * cols + cx] = Math.max(heat[cy * cols + cx], (1 - d * d) * (0.6 + Math.random() * 0.4));
+  /** Light the characters within `reach` cells of a spot (white water), strongest in the middle. */
+  function churn(px: number, py: number, reach: number, strength: number) {
+    const x = px / cell;
+    const y = py / cell;
+    for (let cy = Math.max(0, Math.floor(y - reach)); cy < Math.min(rows, y + reach); cy++) {
+      for (let cx = Math.max(0, Math.floor(x - reach)); cx < Math.min(cols, x + reach); cx++) {
+        const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / reach;
+        if (d < 1) heat[cy * cols + cx] = Math.max(heat[cy * cols + cx], (1 - d * d) * strength * (0.6 + Math.random() * 0.4));
       }
     }
-    const cos = Math.cos(whale.heading);
-    const sin = Math.sin(whale.heading);
-    for (let i = 0; i < 110; i++) {
-      const along = (Math.random() * 2 - 1) * whale.half * 0.8;
-      const out = Math.random() < 0.5 ? 1 : -1;
-      const speed = whale.half * (0.5 + Math.random() * 1.5);
-      const fan = (Math.random() - 0.5) * 1.6;
+  }
+
+  /** Throw `count` drops from around a spot: `aim` (radians) is where most go, `fan` how widely they scatter around it. */
+  function throwSpray(t: number, px: number, py: number, count: number, scatter: number, aim: number, fan: number, speed: number, life = 1) {
+    for (let i = 0; i < count; i++) {
+      const way = aim + (Math.random() - 0.5) * fan;
+      const fast = speed * (0.35 + Math.random());
+      const from = Math.random() * Math.PI * 2;
+      const off = Math.random() * scatter;
       spray.push({
-        x: whale.x + cos * along,
-        y: whale.y + sin * along,
-        vx: (-sin * out * Math.cos(fan) + cos * Math.sin(fan)) * speed,
-        vy: (cos * out * Math.cos(fan) + sin * Math.sin(fan)) * speed,
+        x: px + Math.cos(from) * off,
+        y: py + Math.sin(from) * off,
+        vx: Math.cos(way) * fast,
+        vy: Math.sin(way) * fast,
         born: t,
-        life: 0.5 + Math.random() * 0.9,
+        life: life * (0.5 + Math.random() * 0.9),
         seed: Math.random(),
       });
     }
+  }
+
+  /** Where a jumping whale's middle is drawn: it is carried forward as it goes over (`carried`). */
+  function middle(whale: Whale, k: number) {
+    const forward = k < 0 ? 0 : carried(k) * whale.half;
+    return { x: whale.x + Math.cos(whale.heading) * forward, y: whale.y + Math.sin(whale.heading) * forward };
+  }
+
+  /** The head comes through: a ring, white water, and spray thrown out all round. */
+  function splashOut(whale: Whale, t: number) {
+    const { x, y } = middle(whale, BREACH_OUT);
+    rings.push({ x: x / cell, y: y / cell, t0: t, reach: SPLASH_OUT });
+    churn(x, y, (whale.half / cell) * 0.4, 1);
+    throwSpray(t, x, y, 44, whale.half * 0.12, 0, Math.PI * 2, whale.half * 0.7, 0.8);
+  }
+
+  /**
+   * The body lands: two rings, white water the length of it, and spray along the whole
+   * body, most of it to the side it falls on and ahead of it.
+   */
+  function splashBack(whale: Whale, t: number) {
+    const { x, y } = middle(whale, BREACH_LAND);
+    rings.push({ x: x / cell, y: y / cell, t0: t, reach: SPLASH_BACK });
+    rings.push({ x: x / cell, y: y / cell, t0: t + 0.3, reach: SPLASH_BACK * 1.5 });
+    churn(x, y, (whale.half / cell) * 0.8, 1);
+    const cos = Math.cos(whale.heading);
+    const sin = Math.sin(whale.heading);
+    const side = whale.phase % 2 < 1 ? 1 : -1;
+    for (let i = 0; i < 120; i++) {
+      const along = (Math.random() * 2 - 1) * whale.half * 0.8;
+      // Three in four go to the side it falls on, leaning forwards.
+      const out = Math.random() < 0.75 ? side : -side;
+      throwSpray(t, x + cos * along, y + sin * along, 1, 0, whale.heading + out * (Math.PI / 2 - 0.35), 1.5, whale.half * (out === side ? 1.25 : 0.8));
+    }
+  }
+
+  /** A moment later the water closes over it and jumps up again: a smaller burst and ring. */
+  function splashAgain(whale: Whale, t: number) {
+    const { x, y } = middle(whale, BREACH_LAND + AGAIN);
+    rings.push({ x: x / cell, y: y / cell, t0: t, reach: SPLASH_BACK * 0.7 });
+    throwSpray(t, x, y, 46, whale.half * 0.3, 0, Math.PI * 2, whale.half * 0.55, 0.9);
   }
 
   /** Move the spray on: it flies out, is slowed by the air and goes when its time is up. */
@@ -500,8 +633,12 @@ export function initGlyphField(
       }
       // It drives hard on the way up; upright it hardly moves across the screen, then it
       // carries on forwards through the air and is stopped by the water.
-      whale.stroke += dt * whale.tempo * (2.1 + (k < 0 ? 0 : through(k, [[0, 0], [0.06, 0], [0.12, 5], [0.42, 6], [0.5, 0], [0.82, 0], [1, 0.5]])));
-      const pace = whale.speed * (k < 0 ? 1 : through(k, [[0, 0.3], [0.34, 0.1], [0.46, 1], [BREACH_LAND, 1.9], [0.76, 0.2, "out"], [1, 1]]));
+      // Its strokes quicken all the way up (the faster it beats, the faster it leaves the
+      // water), one more as the flukes come clear, then none. Upright it hardly moves across
+      // the screen; in the air it keeps the speed it left with (and is carried forward as it
+      // goes over, see `carried`); the water brakes it.
+      whale.stroke += dt * whale.tempo * (2.1 + (k < 0 ? 0 : through(k, [[0, 0], [JUMP_TURN, 0], [0.14, 3], [BREACH_OUT, 7], [0.42, 3.5], [0.5, 0, "hold"], [1, 0]])));
+      const pace = whale.speed * (k < 0 ? 1 : through(k, [[0, 0.3], [JUMP_TURN, 0.1], [0.3, 0.1, "hold"], [0.42, 0.5], [BREACH_LAND, 0.5], [0.7, 0.2], [1, 1]]));
       // In the opening a whale waits, unseen, until its first second.
       const waiting = !!whale.script && since < whale.script[0][0];
       if (!waiting) {
@@ -511,12 +648,31 @@ export function initGlyphField(
 
       if (whale.breachStart >= 0) {
         const done = (t - whale.breachStart) / BREACH;
+        const spot = middle(whale, done);
+        const cells = whale.half / cell;
+        if (whale.splashed === 0 && done > BREACH_OUT - SWELLING) {
+          // The water heaves over the rising head before it comes through.
+          const near = 1 - (BREACH_OUT - done) / SWELLING;
+          churn(spot.x, spot.y, cells * (0.12 + 0.2 * near), 0.35 + 0.4 * near);
+        }
+        if (whale.splashed === 1 && done < BREACH_OUT + 0.07) {
+          // Water pours off the head as it climbs out.
+          churn(spot.x, spot.y, cells * 0.34, 0.7);
+          if (Math.random() < dt * 34) throwSpray(t, spot.x, spot.y, 1, whale.half * 0.2, 0, Math.PI * 2, whale.half * 0.3, 0.6);
+        }
+        if (whale.splashed >= 2 && done < BREACH_LAND + FOAM) {
+          // Foam stays where it went in, thinning out.
+          churn(spot.x, spot.y, cells * 0.7, 0.75 * (1 - (done - BREACH_LAND) / FOAM));
+        }
         if (whale.splashed === 0 && done > BREACH_OUT) {
-          splash(whale, t, SPLASH_OUT);
+          splashOut(whale, t);
           whale.splashed = 1;
         } else if (whale.splashed === 1 && done > BREACH_LAND) {
-          splash(whale, t, SPLASH_BACK, true);
+          splashBack(whale, t);
           whale.splashed = 2;
+        } else if (whale.splashed === 2 && done > BREACH_LAND + AGAIN) {
+          splashAgain(whale, t);
+          whale.splashed = 3;
         }
         if (done >= 1) {
           whale.depth = AFTER_JUMP;
@@ -549,14 +705,20 @@ export function initGlyphField(
 
   /**
    * A whale as the model is to be drawn. Swimming: level, at its depth, the spine carrying
-   * the tail stroke and bending into the turn. In a jump (`k` 0..1), a real breach:
+   * the tail stroke and bending into the turn. In a jump (`k` 0..1), a real breach; the
+   * moments below are for stills (`?breach=`):
    *   0 to 0.06     on the sea bed, unseen (a jump only starts there), it turns upright
-   *   to 0.34       it comes straight up, snout at the viewer, slowly at first, gathering speed
-   *   to 0.54       it bursts through, head first, until two thirds of it are out, and hangs
-   *   to 0.68       it tips over onto its side, back arched, fins spread, falling ever faster
-   *   to 0.76       it hits the water and is carried under, nose down, slowing
+   *   to 0.33       it comes straight up, snout at the viewer, ever faster, strokes quickening
+   *   0.33          the snout comes through; it climbs out, slowing, starting to lean
+   *   0.52          the top: about two thirds of it out, hardly moving for a moment
+   *   to 0.61       it goes over like a falling mast, onto its side, ever faster, and lands
+   *   to 0.76       the water takes its speed; its body gives and settles, head dipping under
    *   to 1          it levels out, rights itself and settles not far under the surface;
    *                 from there it goes on changing depth at its usual unhurried pace
+   * Height comes from `rise` (a climb, one parabola, a plunge), the lean from `PITCH`.
+   * The rest follows from those rather than being keyed on its own: the back arches
+   * because the flukes trail behind the turn, and the landing runs down the spine and
+   * through the fins as a blow that dies away (`jolt`).
    */
   function leap(whale: Whale, t: number): WhalePose {
     const k = leaping(whale, t);
@@ -565,39 +727,55 @@ export function initGlyphField(
     // and it rises and dips a little as it swims.
     const bob = whale.depth < 0.1 ? 0.035 * Math.sin(t * 1.1 + whale.phase * 3) * Math.min(1, (0.1 - whale.depth) * 6) : 0;
     const rest = -0.3 + whale.depth * (SEA_BED + 0.3) + bob;
-    const after = -0.3 + AFTER_JUMP * (SEA_BED + 0.3);
     // Rising, it tips its snout up; sounding, down.
     const tip = Math.max(-0.35, Math.min(0.35, -whale.sinking * 5));
     const sway = Math.sin(t * 0.31 + whale.phase) * 0.12;
-    const way = whale.phase % 2 < 1 ? 1 : -1;
     // How fast it is turning (the heading's rate of change): the spine curves into it.
     const turning = Math.cos(t * 0.17 + whale.phase) * whale.wander * 0.17;
-    const jumping = k >= 0;
-    const drive = jumping ? through(k, [[0, 1], [0.06, 1], [0.12, 1.8], [0.42, 1.8], [0.52, 0.3], [0.82, 0.2], [1, 1]]) : 1;
-    // Back arched in the air; the body gives the other way as it hits the water.
-    const arch = jumping ? through(k, [[0, 0], [0.42, 0], [0.54, 0.14], [BREACH_LAND, 0.07], [0.72, -0.06, "out"], [0.84, 0], [1, 0]]) : 0;
+    const finLift = 0.1 + 0.08 * Math.sin(t * 0.8 + whale.phase);
+    const finSweep = 0.06 * Math.sin(t * 0.8 + whale.phase + 1);
+    if (k < 0) {
+      return {
+        x: whale.x,
+        y: whale.y,
+        half: whale.half,
+        heading: whale.heading,
+        lift: rest,
+        pitch: tip,
+        roll: sway,
+        spineUp: STROKE.map((swing, j) => swing * Math.sin(whale.stroke - j * 0.6)),
+        spineSide: STROKE.map(() => turning * 1.4),
+        finLift,
+        finSweep,
+      };
+    }
+    const way = whale.phase % 2 < 1 ? 1 : -1;
+    const at = middle(whale, k);
+    // The tail drives harder and harder up to the surface, then stops.
+    const drive = through(k, [[0, 1], [JUMP_TURN, 1], [0.14, 1.5], [BREACH_OUT, 2], [0.42, 1], [0.5, 0.15, "hold"], [0.8, 0.15, "hold"], [1, 1]]);
+    // Not while it turns upright on the sea bed: that is not a turn to trail behind.
+    const loose = smooth((k - JUMP_TURN) / 0.08);
+    // Fins: spread as it goes over, pressed back by the water, then sculling again.
+    const spread = through(k, [[0, 0], [0.4, 0, "hold"], [0.52, 0.75], [BREACH_LAND, 0.9], [0.67, 0.25], [0.8, 0.12], [1, 0]]);
     return {
-      x: whale.x,
-      y: whale.y,
+      x: at.x,
+      y: at.y,
       half: whale.half,
       heading: whale.heading,
-      // Straight up from the sea bed, ever faster; out. Then a fall that gathers speed
-      // and a plunge the water slows.
-      lift: jumping
-        ? through(k, [[0, rest], [0.06, rest], [0.34, -0.95, "in"], [0.46, 0.4, "out"], [0.54, 0.46], [BREACH_LAND, 0.08, "in"], [0.76, -0.6, "out"], [0.86, -0.72], [1, after]])
-        : rest,
-      // Upright for the whole climb; it tips over as it falls and goes under nose down.
-      pitch: jumping
-        ? through(k, [[0, 0], [0.06, 1.5], [0.34, 1.5], [0.46, 1.25], [0.54, 0.95], [BREACH_LAND, 0.1, "in"], [0.76, -0.24, "out"], [0.88, -0.08], [1, 0]])
-        : tip,
-      // It lands on its side, stays so while it sinks, and rights itself afterwards.
-      roll: jumping
-        ? through(k, [[0, 0], [0.44, 0], [0.54, 0.9 * way], [BREACH_LAND, 1.65 * way, "in"], [0.8, 1.45 * way], [0.94, 0.3 * way], [1, sway]])
-        : sway,
-      spineUp: STROKE.map((swing, j) => swing * drive * Math.sin(whale.stroke - j * 0.6) + arch),
+      // It leaves its own depth for the written height while still out of sight.
+      lift: rest + (rise(k) - rest) * smooth(k / 0.1),
+      pitch: through(k, PITCH) + tip * Math.max(0, 1 - k / JUMP_TURN),
+      // It rolls as it goes over, lands on its side, stays so while it sinks, and rights
+      // itself afterwards.
+      roll: sway + way * through(k, [[0, 0], [0.38, 0, "hold"], [0.47, 0.3], [0.55, 0.95], [BREACH_LAND, 1.5], [0.68, 1.6, "hold"], [0.8, 1.35], [0.93, 0.3], [1, 0]]),
+      spineUp: STROKE.map((swing, j) => {
+        // Each joint trails the turn a little later and a little more than the one before.
+        const trail = Math.max(-0.2, Math.min(0.2, -0.009 * (0.5 + j / 7) * tipping(k - j * 0.004))) * loose;
+        return swing * drive * Math.sin(whale.stroke - j * 0.6) + trail - 0.07 * jolt(k, j);
+      }),
       spineSide: STROKE.map(() => turning * 1.4),
-      finLift: jumping ? through(k, [[0, 0.1], [0.44, 0.1], [0.56, 1], [BREACH_LAND, 0.8], [0.78, 0.25, "out"], [1, 0.1]]) : 0.1 + 0.08 * Math.sin(t * 0.8 + whale.phase),
-      finSweep: jumping ? through(k, [[0, 0], [0.44, 0], [0.56, 0.5], [0.78, 0.1], [1, 0]]) : 0.06 * Math.sin(t * 0.8 + whale.phase + 1),
+      finLift: finLift + spread + 0.3 * jolt(k, 3),
+      finSweep: finSweep + 0.5 * spread - 0.25 * jolt(k, 3),
     };
   }
 
