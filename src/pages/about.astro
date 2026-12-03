@@ -3,7 +3,8 @@
  * About me. Desktop: the portrait on the left (two fifths), title and text on the right.
  * Phones: title, portrait, text. The portrait is the plain photograph, framed like the
  * rest of the site (no dither or hover effect, at Giacomo's request).
- * Below the text: a few facts as tags and the link to the CV. The page is `fullBleed`
+ * Below the text: the link to the CV (the fact tags were removed on 2026-12-04, at
+ * Giacomo's request). The page is `fullBleed`
  * and keeps its own content column; the booking section after it comes from the layout.
  */
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -14,12 +15,6 @@ import { cv } from "../i18n/cv";
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
-
-/** What shaped me, at a glance. */
-const facts = {
-  en: ["Based in Saronno", "Philosophy degree", "Photography", "Chess", "Ukulele"],
-  it: ["A Saronno", "Laurea in Filosofia", "Fotografia", "Scacchi", "Ukulele"],
-}[lang];
 ---
 
 <BaseLayout title={t("about.title")} description={t("about.intro")} fullBleed>
@@ -42,9 +37,6 @@ const facts = {
 
     <div class="flex flex-col gap-6 md:col-start-2">
       <p class="text-xl leading-snug lg:text-2xl">{t("about.intro")}</p>
-      <ul class="flex flex-wrap gap-2 font-terminal text-sm">
-        {facts.map((fact) => <li class="border-2 border-foreground px-2.5 py-1">{fact}</li>)}
-      </ul>
       <p class="text-lg">{t("about.body")}</p>
       <!-- Same paragraph as the last one of "My story" on the CV (trusted HTML: Lichess link). -->
       <p class="about-hobby text-lg" set:html={cv[lang].story.at(-1)} />
