@@ -108,6 +108,22 @@ const jsonLd = structuredData({ lang, route, site, title: route === "home" ? ful
     </main>
     {!cta && <Footer lang={lang} />}
     <script>
+      // Prefetch on touch. Astro's "hover" strategy (astro.config.mjs) covers the mouse and
+      // the keyboard, but a finger never hovers: there the page was only asked for with the
+      // click itself. Fetching at touchstart gains the length of the tap. `prefetch()` skips
+      // other sites, the current page, pages already fetched, data-saver and 2g connections.
+      import { prefetch } from "astro:prefetch";
+
+      document.addEventListener(
+        "touchstart",
+        (event) => {
+          const link = (event.target as Element | null)?.closest?.("a");
+          if (link?.href && link.dataset.astroPrefetch !== "false" && !link.hasAttribute("download")) prefetch(link.href);
+        },
+        { passive: true },
+      );
+    </script>
+    <script>
       // Page title reveals (service subpages):
       // [data-title-reveal="rise"] letters settle one by one,
       // [data-title-reveal="scramble"] decodes.
