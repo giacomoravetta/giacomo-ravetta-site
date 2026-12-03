@@ -922,13 +922,21 @@ export function initGlyphField(
     const rock = 0.025 * Math.sin(whale.stroke + 0.9);
     const heave = 0.012 * Math.sin(whale.stroke - 0.6);
     const curl = -0.3 * Math.sin(whale.stroke - STROKE_LAG[7] - 0.8);
-    // Fins scull, each in its own time; the one inside a turn is let down and out, and
-    // both turn their leading edge the way it is going, up or down.
+    // And their outer halves later again: the stroke runs out through the blades like a whip.
+    const whip = -0.34 * Math.sin(whale.stroke - STROKE_LAG[7] - 1.6);
+    // Fins scull, each in its own time, as paddles do: up and forward, then down and back,
+    // the leading edge turning with the stroke, and the outer half of the fin trailing a
+    // beat behind the root, so the fin bends along its length. They work harder when the
+    // tail is resting (a gliding whale steers and holds itself with its fins). The fin
+    // inside a turn is let down and out, and both turn their leading edge the way the
+    // whale is going, up or down.
+    const paddle = 1 + 0.6 * (1 - whale.effort);
     const scull = (side: number, shift: number) => Math.sin(t * 0.8 + whale.phase + shift + side * 0.9);
     const fins = {
-      finLift: [0, 1].map((side) => 0.1 + 0.08 * scull(side, 0) + (side ? -3 : 3) * turning(t)) as [number, number],
-      finSweep: [0, 1].map((side) => 0.06 * scull(side, 1)) as [number, number],
-      finTwist: [0, 1].map((side) => 0.9 * tip + 0.1 * scull(side, 2)) as [number, number],
+      finLift: [0, 1].map((side) => 0.12 + 0.13 * paddle * scull(side, 0) + (side ? -3 : 3) * turning(t)) as [number, number],
+      finSweep: [0, 1].map((side) => 0.1 * paddle * scull(side, 1.3)) as [number, number],
+      finTwist: [0, 1].map((side) => 0.9 * tip + 0.16 * paddle * scull(side, 2)) as [number, number],
+      finBend: [0, 1].map((side) => 0.2 * paddle * scull(side, -0.9)) as [number, number],
     };
     if (k < 0) {
       return {
@@ -947,6 +955,7 @@ export function initGlyphField(
         headSide,
         headTilt,
         flukeCurl: curl * reach,
+        flukeTip: whip * reach,
         ...fins,
       };
     }
@@ -989,6 +998,10 @@ export function initGlyphField(
       headSide,
       headTilt,
       flukeCurl: curl * drive + 0.3 * jolt(k, 8),
+      // In the air the fins' outer halves bend back with the spread, and everything at the
+      // ends of the body shakes a moment longer than the body at the landing.
+      flukeTip: whip * drive + 0.35 * jolt(k, 10),
+      finBend: fins.finBend.map((bend) => bend + 0.35 * spread + 0.3 * jolt(k, 5)) as [number, number],
       finLift: fins.finLift.map((lift) => lift + spread + 0.3 * jolt(k, 3)) as [number, number],
       finSweep: fins.finSweep.map((sweep) => sweep + 0.5 * spread - 0.25 * jolt(k, 3)) as [number, number],
       finTwist: fins.finTwist,

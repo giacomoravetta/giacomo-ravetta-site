@@ -29,14 +29,18 @@
 /**
  * The skeleton (`scripts/whale-model.py`): joint 0 is the chest, which follows nothing, so
  * the body bends away from it both ways; 1 the head; then the spine joints, chest to fluke
- * root; then the two fluke blades and the two side fins (of each pair, first the one on
- * the whale's right).
+ * root; then the two fluke blades and the two side fins, and a second joint for each of
+ * those four part-way out, so they bend along their length (of each pair, first the one
+ * on the whale's right).
  */
 export const SPINE_JOINTS = 8;
 const HEAD = 1;
 const SPINE = 2;
 const FLUKES = SPINE + SPINE_JOINTS;
 const FINS = FLUKES + 2;
+/** The second joint of each fluke blade and of each fin, part-way out: their outer halves. */
+const FLUKE_TIPS = FINS + 2;
+const FIN_TIPS = FLUKE_TIPS + 2;
 /** What a stored position of 1 stands for (the straightened tail reaches past 1). */
 const REACH = 1.25;
 
@@ -66,6 +70,10 @@ export interface WhalePose {
   finLift: [number, number];
   finSweep: [number, number];
   finTwist: [number, number];
+  /** The outer half of each fluke blade bending further up than the blade, and the outer
+   *  half of each fin bending further away from the belly than the fin (radians). */
+  flukeTip: number;
+  finBend: [number, number];
 }
 
 export interface DrawOptions {
@@ -97,7 +105,7 @@ export interface WhaleRenderer {
   dispose(): void;
 }
 
-const MAX_JOINTS = 16;
+const MAX_JOINTS = 20;
 
 const VERTEX = `
 attribute vec3 aPos;
@@ -116,10 +124,12 @@ varying vec3 vModel;
 // The body's across and along directions as seen (for the blowhole's lip).
 varying vec3 vAcross;
 varying vec3 vAlong;
+varying vec3 vUp;
 
 void main() {
   vAcross = uTurn * vec3(1., 0., 0.);
   vAlong = uTurn * vec3(0., 0., 1.);
+  vUp = uTurn * vec3(0., 1., 0.);
   vec3 at = aPos * REACH;
   vModel = at;
   // Model: z along the body (snout +1, flukes -1), y up, x across. Each vertex follows
@@ -157,12 +167,16 @@ varying float vHeight;
 varying vec3 vModel;
 varying vec3 vAcross;
 varying vec3 vAlong;
+varying vec3 vUp;
 
-// The eye: the mesh has none (it was painted on the model's texture, which is not used),
-// so it is drawn here, on each flank, low on the head behind the corner of the mouth.
-// Place along the body and height (model units: the whale is 2 long), and its radius.
-const vec2 EYE = vec2(0.43, -0.075);
-const float EYE_SIZE = 0.013;
+// The eye: the mesh has none (it is painted on the model's texture, which is not used),
+// so it is drawn here, on each flank. Its place is the model's own, read from the texture
+// through the FBX's UVs: 0.364 along the body from its middle, at mid height of the flank
+// (it was first put by eye at 0.43 and lower, which was wrong). Place along the body and
+// height (model units: the whale is 2 long), and half the length of its dark opening (on
+// the texture about 0.009; a little larger here so it survives the dither).
+const vec2 EYE = vec2(0.364, 0.);
+const float EYE_SIZE = 0.011;
 // Where the blowhole is on top of the head (across, along the body) and half the width and
 // length of its opening; its lip reaches nearly three times as far.
 const vec2 BLOWHOLE = vec2(0., 0.82);
@@ -185,10 +199,29 @@ void main() {
   // the depth test already keeps the far side of the body out of sight, and a skipped
   // face would let the outline's fill show through as a black patch.
   if (n.z < 0.) n = -n;
-  // The eye: a dark pupil in a pale ring, so it reads on a dark flank and a light one.
-  float eye = abs(vModel.x) > 0.08 ? distance(vModel.zy, EYE) / EYE_SIZE : 9.;
-  if (eye < 1.) { gl_FragColor = on; return; }
-  if (eye < 1.9) { gl_FragColor = vec4(0.); return; }
+  // The eye, as it is painted on the model's own texture (checked against it at Giacomo's
+  // request, 2026-12-03): a dark almond-shaped opening lying along the body, inside a
+  // pale oval of lid, and nothing else: no white, no glint, no brow. Round it the socket
+  // bulges a little, modelled like the blowhole's lip (the surface tilted away from the
+  // eye), so the body's own light shades it. Out of the water the opening is solid
+  // whatever the ink of the pass (the menu's whale is drawn in a lighter ink, and its
+  // eye is what the visitor looks at).
+  if (abs(vModel.x) > 0.08) {
+    vec2 e = (vModel.zy - EYE) / EYE_SIZE;
+    float far = length(e);
+    if (far < 4.4) {
+      // The opening: as long as EYE_SIZE each way along the body, half as high, pointed.
+      if (abs(e.x) < 1. && abs(e.y) < 0.56 * (1. - e.x * e.x)) {
+        gl_FragColor = uSide > 0. ? vec4(uColour, 1.) : on;
+        return;
+      }
+      // The lid: a pale oval round it.
+      if (length(e / vec2(2., 1.5)) < 1.) { gl_FragColor = vec4(0.); return; }
+      // The socket's bulge.
+      vec2 out2 = e / far;
+      n = normalize(n + 0.6 * (1. - far / 4.4) * (out2.x * vAlong + out2.y * vUp));
+    }
+  }
   // The blowhole: like the eye it was only painted on the model's texture, so it is made
   // here, on top of the head on the middle line (Giacomo's choice). Not a flat dot: a
   // dark opening, a little longer than wide, inside a raised lip. The lip is modelled,
@@ -255,7 +288,7 @@ const mul4 = (a: Mat4, b: Mat4): Mat4 => {
   return m;
 };
 
-export async function loadWhaleRenderer(url = "/models/sperm-whale-3.bin"): Promise<WhaleRenderer | null> {
+export async function loadWhaleRenderer(url = "/models/sperm-whale-4.bin"): Promise<WhaleRenderer | null> {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: true });
   if (!gl) return null;
@@ -339,6 +372,11 @@ export async function loadWhaleRenderer(url = "/models/sperm-whale-3.bin"): Prom
         // A blade gives at its tip and along its trailing edge.
         const side = j === FLUKES ? -1 : 1;
         turn = mul3(rotZ(side * pose.flukeCurl), rotX(pose.flukeCurl * 0.6));
+      } else if (j >= FIN_TIPS) {
+        const k = j - FIN_TIPS;
+        turn = rotZ((k === 0 ? -1 : 1) * pose.finBend[k]);
+      } else if (j >= FLUKE_TIPS) {
+        turn = mul3(rotZ((j === FLUKE_TIPS ? -1 : 1) * pose.flukeTip), rotX(pose.flukeTip * 0.5));
       } else {
         // Fins: the first is on the x < 0 side, the second mirrors it.
         const k = j - FINS;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Turn the sperm whale model (binary FBX, one static mesh) into the small file the Home hero
-loads: public/models/sperm-whale-3.bin. Only the shape is kept (no textures, no UVs), and a
+loads: public/models/sperm-whale-4.bin. Only the shape is kept (no textures, no UVs), and a
 skeleton is added here, in code: the model comes without one.
 
     python3 scripts/whale-model.py "path/to/Grand cachalot_LODa.fbx"
@@ -198,21 +198,40 @@ def main(src, out):
     for side in (-1, 1):
         pivots.append([side * FIN["root"][0], FIN["root"][1], FIN["root"][2]])
         parents.append(joint_of[fin_stretch])
+    # Each blade and each fin is a chain of two: a second joint part-way out, which the
+    # outer half follows, so they bend along their length and do not swing as flat plates.
+    first_fluke_tip = len(pivots)
+    for k, side in enumerate((-1, 1)):
+        pivots.append([side * FLUKE["tip"][0], fluke_y, FLUKE["z"] - 0.1])
+        parents.append(first_fluke + k)
+    first_fin_tip = len(pivots)
+    for k, side in enumerate((-1, 1)):
+        pivots.append([side * FIN["tip"][0], FIN["root"][1] - 0.02, FIN["root"][2] - 0.03])
+        parents.append(first_fin + k)
+
+    def ease(u):
+        u = max(0.0, min(1.0, u))
+        return u * u * (3 - 2 * u)
 
     skin, counts = [], [0.0] * len(pivots)
     for x, y, z in points:
         sa, sb, weight = along_chain(z)
         a, b = joint_of[sa], joint_of[sb]
-        part, joint = 0.0, 0
+        part, joint, tip, tip_joint = 0.0, 0, 0.0, 0
+        side = 0 if x < 0 else 1
         if FIN["z"][0] <= z <= FIN["z"][1] and FIN["y"][0] <= y <= FIN["y"][1]:
             part = max(0.0, min(1.0, (abs(x) - FIN["out"][0]) / (FIN["out"][1] - FIN["out"][0])))
-            joint = first_fin + (0 if x < 0 else 1)
+            tip = ease((abs(x) - FIN["tip"][0]) / (FIN["tip"][1] - FIN["tip"][0]))
+            joint, tip_joint = first_fin + side, first_fin_tip + side
         elif z <= FLUKE["z"]:
-            part = max(0.0, min(1.0, (abs(x) - FLUKE["out"][0]) / (FLUKE["out"][1] - FLUKE["out"][0])))
-            part = part * part * (3 - 2 * part) * FLUKE["give"]
-            joint = first_fluke + (0 if x < 0 else 1)
-        if part > 0:
-            # The fin or blade, and under it whichever body joint holds this vertex more.
+            part = ease((abs(x) - FLUKE["out"][0]) / (FLUKE["out"][1] - FLUKE["out"][0]))
+            tip = ease((abs(x) - FLUKE["tip"][0]) / (FLUKE["tip"][1] - FLUKE["tip"][0]))
+            joint, tip_joint = first_fluke + side, first_fluke_tip + side
+        if part >= 1 and tip > 0:
+            # The outer half: between the fin's own joint and its second one.
+            a, b, weight = joint, tip_joint, tip
+        elif part > 0:
+            # The root of the fin or blade, and under it whichever body joint holds this vertex more.
             a = b if weight > 0.5 else a
             b, weight = joint, part
         counts[a] += 1 - weight
@@ -252,10 +271,11 @@ SPINE = [0.22, 0.0, -0.22, -0.44, -0.64, -0.81, -0.94, -1.04]
 # The side fins, found by measuring the mesh: the stretch of body they grow from (z), their
 # height on the flank (y), how far from the middle the fin starts and is wholly fin (|x|),
 # and where it hinges.
-FIN = {"z": (-0.1, 0.2), "y": (-0.17, -0.03), "out": (0.165, 0.195), "root": (0.16, -0.11, 0.08)}
+# "tip": where its second joint is (|x|) and from where to where the fin passes over to it.
+FIN = {"z": (-0.1, 0.2), "y": (-0.17, -0.03), "out": (0.165, 0.195), "root": (0.16, -0.11, 0.08), "tip": (0.2, 0.236)}
 # The fluke blades: behind this z, from the stock outwards (|x| where a blade starts and
-# is wholly blade), and how much of a blade's own joint its tip follows at most.
-FLUKE = {"z": -1.02, "out": (0.05, 0.21), "give": 0.9}
+# is wholly blade); "tip": from where to where a blade passes over to its second joint.
+FLUKE = {"z": -1.02, "out": (0.05, 0.11), "tip": (0.115, 0.2)}
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(__file__).resolve().parent.parent / "public/models/sperm-whale-3.bin")
+    main(sys.argv[1], Path(__file__).resolve().parent.parent / "public/models/sperm-whale-4.bin")
