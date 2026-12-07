@@ -32,14 +32,14 @@ import PixelFlag from "./PixelFlag.astro";
   button that opens a full-screen menu (nav + language switcher).
 -->
 <header
-  class="site-header glass fixed inset-x-3 top-3 z-50 md:sticky md:inset-x-auto md:top-4 md:mx-auto md:mt-4 md:w-[min(76dvw,72rem)]"
+  class="site-header glass fixed inset-x-3 top-3 z-50 lg:sticky lg:inset-x-auto lg:top-4 lg:mx-auto lg:mt-4 lg:w-[min(76dvw,72rem)]"
   data-header
 >
-  <div class="flex w-full items-center justify-between gap-4 px-6 py-5 md:gap-8 md:px-8 md:py-6">
-    <a href={localizedPath("home", lang)} class="text-xl font-semibold tracking-tight md:text-lg">{t("site.name")}</a>
+  <div class="flex w-full items-center justify-between gap-4 px-6 py-5 lg:gap-8 lg:px-8 lg:py-6">
+    <a href={localizedPath("home", lang)} class="text-xl font-semibold tracking-tight lg:text-lg">{t("site.name")}</a>
 
     <!-- Desktop nav -->
-    <nav aria-label="Main" class="hidden items-center gap-4 text-base md:flex">
+    <nav aria-label="Main" class="hidden items-center gap-4 text-base lg:flex">
       <ul class="flex items-center gap-2">
         {
           nav.map(({ key, label }) => (
@@ -72,7 +72,7 @@ import PixelFlag from "./PixelFlag.astro";
     <!-- Phone menu button -->
     <button
       type="button"
-      class="-mr-2 flex h-12 w-12 items-center justify-center rounded-full md:hidden"
+      class="-mr-2 flex h-12 w-12 items-center justify-center rounded-full lg:hidden"
       aria-label={t("nav.menu.open")}
       aria-expanded="false"
       aria-controls="mobile-menu"
@@ -88,7 +88,7 @@ import PixelFlag from "./PixelFlag.astro";
 <!-- Phone menu: full-screen overlay on a colour wash of its own, the same as the page's -->
 <div
   id="mobile-menu"
-  class="mobile-menu fixed inset-0 z-45 hidden flex-col justify-end px-6 pt-24 pb-20 md:hidden!"
+  class="mobile-menu fixed inset-0 z-45 hidden flex-col justify-end px-6 pt-24 pb-20 lg:hidden!"
   data-menu
 >
   <!-- The colour wash of the page, again, as the menu's background (no flat yellow veil). -->
@@ -280,8 +280,8 @@ import PixelFlag from "./PixelFlag.astro";
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && menu.classList.contains("is-open")) setOpen(false);
     });
-    // Close if the viewport grows past the phone breakpoint while open.
-    window.matchMedia("(min-width: 768px)").addEventListener("change", (e) => {
+    // Close if the viewport grows past the phone and tablet breakpoint while open.
+    window.matchMedia("(min-width: 1024px)").addEventListener("change", (e) => {
       if (e.matches) setOpen(false);
     });
   }

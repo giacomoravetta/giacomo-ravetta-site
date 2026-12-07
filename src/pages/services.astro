@@ -22,7 +22,7 @@ const last = serviceIds.length - 1;
 
 <BaseLayout title={t("services.title")} fullBleed>
   <h1 class="sr-only">{t("services.heading")}</h1>
-  <div class="split grid xl:h-[calc(100dvh-var(--header-h))] md:grid-cols-2 xl:grid-cols-4 xl:grid-rows-[1fr_auto_auto_auto_auto] xl:gap-y-[clamp(1rem,3.5dvh,2rem)] xl:overflow-hidden">
+  <div class="split grid xl:h-[calc(100dvh-var(--header-h))] lg:grid-cols-2 xl:grid-cols-4 xl:grid-rows-[1fr_auto_auto_auto_auto] xl:gap-y-[clamp(1rem,3.5dvh,2rem)] xl:overflow-hidden">
     {
       serviceIds.map((id, i) => {
         const s = services[id][lang];
@@ -32,11 +32,11 @@ const last = serviceIds.length - 1;
             href={localizedPath(id, lang)}
             class:list={[
               "half group relative flex flex-col justify-end gap-8 overflow-hidden border-muted/20 px-6 pt-14 pb-14 xl:row-span-5 xl:grid xl:grid-cols-1 xl:grid-rows-subgrid xl:justify-stretch xl:gap-y-[clamp(1rem,3.5dvh,2rem)] xl:px-8 xl:pb-[clamp(4rem,9dvh,6rem)] xl:pt-8",
-              i === 0 && "max-md:pt-36",
+              i === 0 && "max-lg:pt-36",
               i < last && "max-xl:border-b xl:border-r",
-              i % 2 === 0 && "md:max-xl:border-r",
-              i >= last - 1 && "md:max-xl:pb-32",
-              i === last && "max-md:pb-32",
+              i % 2 === 0 && "lg:max-xl:border-r",
+              i >= last - 1 && "lg:max-xl:pb-32",
+              i === last && "max-lg:pb-32",
             ]}
             style={`--key: ${key}`}
             data-svc-id={id}

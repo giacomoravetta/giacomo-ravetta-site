@@ -15,11 +15,11 @@ const t = useTranslations(lang);
 <BaseLayout title={t("work.title")} description={t("work.intro")}>
   <section class="flex flex-col gap-10" data-work-page data-language={lang}>
     <header class="flex max-w-2xl flex-col gap-4">
-      <h1 class="text-4xl font-semibold tracking-tight md:text-5xl">{t("work.heading")}</h1>
+      <h1 class="text-4xl font-semibold tracking-tight lg:text-5xl">{t("work.heading")}</h1>
       <p class="text-lg text-muted">{t("work.intro")}</p>
     </header>
 
-    <ul class="grid gap-6 md:grid-cols-3">
+    <ul class="grid gap-6 lg:grid-cols-3">
       {
         projects.map(({ key, url, shot, tags: ptags }) => (
           <li class="project flex flex-col overflow-hidden border-2 border-foreground">

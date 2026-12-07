@@ -99,7 +99,7 @@ const jsonLd = structuredData({ lang, route, site, title: route === "home" ? ful
     <PixelBackground route={route} />
     <Header lang={lang} />
     <main id="main" class="flex w-full flex-1 flex-col">
-      <div data-page class:list={["w-full flex-1", !fullBleed && "mx-auto max-w-5xl px-6 py-16 max-md:pt-32"]}>
+      <div data-page class:list={["w-full flex-1", !fullBleed && "mx-auto max-w-5xl px-6 py-16 max-lg:pt-32"]}>
         <slot />
       </div>
       {

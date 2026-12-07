@@ -18,7 +18,7 @@ const sections = [
     <a href={localizedPath("about", lang)} class="no-print text-sm text-muted hover:text-foreground">← {t("about.title")}</a>
     <header class="flex flex-wrap items-end justify-between gap-6">
       <div class="flex flex-col gap-4">
-        <h1 class="text-5xl font-semibold tracking-tight md:text-7xl">Giacomo Ravetta</h1>
+        <h1 class="text-5xl font-semibold tracking-tight lg:text-7xl">Giacomo Ravetta</h1>
         <p class="text-lg text-muted">{t("cv.subtitle")}</p>
       </div>
       <!-- Opens the browser's print dialog ("Save as PDF"); the print styles below turn
@@ -33,14 +33,14 @@ const sections = [
       </button>
     </header>
 
-    <section class="grid gap-6 border-t border-muted/20 pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+    <section class="grid gap-6 border-t border-muted/20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
       <h2 class="cv-h">01 · {t("cv.story")}</h2>
       <div class="flex flex-col gap-4 text-muted">{data.story.map((p) => <p class="story" set:html={p} />)}</div>
     </section>
 
     {
       sections.map(({ key, items }, i) => (
-        <section class="grid gap-6 border-t border-muted/20 pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+        <section class="grid gap-6 border-t border-muted/20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
           <h2 class="cv-h">{String(i + 2).padStart(2, "0")} · {t(`cv.${key}`)}</h2>
           <ol class="flex flex-col gap-8">
             {items.map((e) => (
@@ -56,21 +56,21 @@ const sections = [
       ))
     }
 
-    <section class="grid gap-6 border-t border-muted/20 pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+    <section class="grid gap-6 border-t border-muted/20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
       <h2 class="cv-h">04 · {t("cv.skills")}</h2>
       <ul class="flex flex-wrap gap-2">
         {data.skills.map((s) => <li class="rounded-full border border-muted/30 px-3.5 py-1.5 text-sm">{s}</li>)}
       </ul>
     </section>
 
-    <section class="grid gap-6 border-t border-muted/20 pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+    <section class="grid gap-6 border-t border-muted/20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
       <h2 class="cv-h">05 · {t("cv.languages")}</h2>
       <ul class="flex flex-col gap-2">
         {data.languages.map((l) => <li class="flex max-w-sm justify-between"><span>{l.name}</span><span class="text-muted">{l.level}</span></li>)}
       </ul>
     </section>
 
-    <section class="grid gap-6 border-t border-muted/20 pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+    <section class="grid gap-6 border-t border-muted/20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
       <h2 class="cv-h">06 · {t("cv.contacts")}</h2>
       <ul class="flex flex-col gap-2">
         <li><a class="hover:text-muted" href="mailto:info@giacomoravetta.com">info@giacomoravetta.com</a></li>
