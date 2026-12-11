@@ -16,6 +16,8 @@ export const contact = {
   github: "https://github.com/giacomoravetta",
   linkedin: "https://www.linkedin.com/in/giacomo-ravetta-2876631a7",
   /** Town only: no street address is published. */
+  /** Italian VAT number (partita IVA): shown in the footer and the privacy policy. */
+  vatNumber: "04036160127",
   place: { locality: "Saronno", region: "VA", postalCode: "21047", country: "IT" },
 } as const;
 

@@ -57,6 +57,10 @@ export const seo: Record<Lang, Record<RouteKey, { title: string; description: st
       title: "Contact — Giacomo Ravetta",
       description: "Save Giacomo Ravetta's contact details to your address book, write to him or book a meeting.",
     },
+    privacy: {
+      title: "Privacy policy — Giacomo Ravetta",
+      description: "How giacomoravetta.com handles personal data: no cookies, anonymous statistics, and what happens when you write or book a meeting.",
+    },
   },
   it: {
     home: {
@@ -106,6 +110,10 @@ export const seo: Record<Lang, Record<RouteKey, { title: string; description: st
     contact: {
       title: "Contatto — Giacomo Ravetta",
       description: "Salva i contatti di Giacomo Ravetta nella tua rubrica, scrivigli o prenota un incontro.",
+    },
+    privacy: {
+      title: "Informativa privacy — Giacomo Ravetta",
+      description: "Come giacomoravetta.com tratta i dati personali: nessun cookie, statistiche anonime, e che cosa succede quando scrivi o prenoti un incontro.",
     },
   },
 };

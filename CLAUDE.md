@@ -51,6 +51,12 @@ Personal site of Giacomo Ravetta. Astro 7 + Tailwind 4 + GSAP + Three.js (backgr
 - **No flat yellow on Home** (Giacomo, 2026-12-02): where text or a fill used to be `--color-background` yellow on black, it is now a hole that shows the colour wash. Technique: paint it white on black and set `mix-blend-mode: multiply` (white x wash = wash, black stays black). Used by `BookingCta.astro` (whole section; so on every page) and the Home `.svc-link` buttons. Not applied inside the header: its `backdrop-filter` isolates blending, so the menu's hover state still uses the flat yellow.
 - Svelte (`@astrojs/svelte`) is still installed but no component uses it any more; `wrangler.jsonc` sets `nodejs_compat` for its server renderer.
 
+## Privacy (GDPR)
+
+- **No cookies, so no cookie banner** (Giacomo's choice, 2026-12-10, after an audit): PostHog, the only thing a page loads from another company's servers (`src/components/posthog.astro`, EU host), runs with `cookieless_mode: "always"` and session recording off, so nothing is stored on the visitor's device (checked in headless Chrome: no cookie, no localStorage). Cookieless mode must also be switched on in the PostHog project (his account), or its events may be dropped. Fonts are self-hosted and nothing is loaded from Google.
+- **Privacy policy**: `/privacy/` and `/it/privacy/` (`src/pages/privacy.astro`, text in `src/i18n/privacy.ts`; it covers cookies too). It names Cloudflare, PostHog and Proton, the controller with the town only, and states 12 months for statistics and that IP addresses are not kept with them: both depend on his PostHog settings. A draft, not legal advice. **Anything new that stores data on the device or loads from another company (an embed, a form, a font CDN, another analytics tool) has to be added to the policy first, and may need a consent banner.**
+- **Footer**: copyright, place, the VAT number (`vatNumber` in `src/lib/contact.ts`, P.IVA 04036160127, also `vatID` in the structured data) and a link to the policy; "All rights reserved" went to make room. The toast takes clicks while it is up, for that link.
+
 ## Testing notes
 
 - Headless Chrome stalls GSAP (text stays mid-rise, popped-in objects stay at scale 0) and does not really advance CSS animations with `--virtual-time-budget`. To check a CSS animation at another moment, load the page in a same-origin iframe from a temporary HTML file in the build folder and shift `document.getAnimations()` by setting `currentTime`.

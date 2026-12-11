@@ -1,0 +1,41 @@
+---
+/**
+ * Privacy policy (it covers cookies too: the site sets none). The text lives in
+ * `src/i18n/privacy.ts`; the footer links here from every page.
+ */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getLangFromUrl } from "../i18n/utils";
+import { privacy } from "../i18n/privacy";
+
+const lang = getLangFromUrl(Astro.url);
+const policy = privacy[lang];
+---
+
+<BaseLayout title={policy.title} description={policy.intro}>
+  <article class="flex max-w-2xl flex-col gap-10">
+    <header class="flex flex-col gap-4">
+      <h1 class="text-4xl font-semibold tracking-tight lg:text-5xl">{policy.title}</h1>
+      <p class="text-sm text-muted">{policy.updated}</p>
+      <p class="text-lg">{policy.intro}</p>
+    </header>
+
+    {
+      policy.sections.map(({ heading, blocks }) => (
+        <section class="flex flex-col gap-3">
+          <h2 class="text-2xl font-semibold tracking-tight">{heading}</h2>
+          {blocks.map((block) =>
+            typeof block === "string" ? (
+              <p>{block}</p>
+            ) : (
+              <ul class="flex list-disc flex-col gap-2 pl-5">
+                {block.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            ),
+          )}
+        </section>
+      ))
+    }
+  </article>
+</BaseLayout>

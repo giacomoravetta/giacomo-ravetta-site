@@ -60,6 +60,7 @@ export function structuredData({ lang, route, site, title, description, portrait
       jobTitle: jobTitle[lang],
       knowsLanguage: Object.keys(languages),
       sameAs: PROFILES,
+      vatID: `IT${contact.vatNumber}`,
       address: PLACE,
     },
     {

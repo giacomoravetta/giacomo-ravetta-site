@@ -1,6 +1,6 @@
 ---
 /**
- * Footer: the copyright line.
+ * Footer: the copyright line, the VAT number and the link to the privacy policy.
  * `toast` (every page that ends with the booking section): it is not on the page until
  * the visitor reaches the very end and cannot scroll any further; then it comes up from
  * the bottom edge like a toast, and goes again as soon as they scroll back. It is
@@ -10,7 +10,8 @@
  * Without `toast` (the contact page): a plain line at the end of the page.
  */
 import type { Lang } from "../i18n/ui";
-import { useTranslations } from "../i18n/utils";
+import { localizedPath, useTranslations } from "../i18n/utils";
+import { contact } from "../lib/contact";
 
 interface Props {
   lang: Lang;
@@ -31,7 +32,8 @@ const year = new Date().getFullYear();
   ]}
   data-footer-toast={toast ? "" : undefined}
 >
-  © {year} {t("site.name")} · {t("footer.place")}. {t("footer.rights")}
+  © {year} {t("site.name")} · {t("footer.place")} · <span class="whitespace-nowrap">{t("footer.vat")}{contact.vatNumber}</span> ·{" "}
+  <a href={localizedPath("privacy", lang)} class="whitespace-nowrap underline underline-offset-2">{t("footer.privacy")}</a>
 </footer>
 
 <script>
@@ -71,6 +73,8 @@ const year = new Date().getFullYear();
       visibility 0s 0.3s;
   }
   .is-toast[data-shown] {
+    /* It holds a link (the privacy policy), so it takes clicks while it is up. */
+    pointer-events: auto;
     visibility: visible;
     translate: -50% 0;
     transition:

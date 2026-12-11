@@ -21,6 +21,7 @@ export const routes = {
   dataviz: { en: "services/data-visualization", it: "servizi/visualizzazione-dati" },
   cv: { en: "cv", it: "cv" },
   contact: { en: "contact", it: "contatto" },
+  privacy: { en: "privacy", it: "privacy" },
 } as const;
 
 export type RouteKey = keyof typeof routes;
@@ -109,7 +110,8 @@ export const ui = {
     "contact.country": "Italy",
 
     "footer.place": "Saronno (VA), Italy",
-    "footer.rights": "All rights reserved.",
+    "footer.vat": "VAT no. IT",
+    "footer.privacy": "Privacy policy",
   },
   it: {
     "site.name": "Giacomo Ravetta",
@@ -189,7 +191,8 @@ export const ui = {
     "contact.country": "Italia",
 
     "footer.place": "Saronno (VA)",
-    "footer.rights": "Tutti i diritti riservati.",
+    "footer.vat": "P.IVA ",
+    "footer.privacy": "Informativa privacy",
   },
 } as const satisfies Record<Lang, Record<string, string>>;
 

@@ -10,6 +10,11 @@
 
     posthog.init(apiKey, {
       api_host: apiHost,
+      // Nothing is stored on the visitor's device (no cookie, no localStorage), so no
+      // consent banner is needed; visitors are only told apart within a day, by a hash
+      // PostHog works out on its servers. Must also be switched on in the PostHog project.
+      cookieless_mode: "always",
+      disable_session_recording: true,
       capture_exceptions: {
         capture_unhandled_errors: true,
         capture_unhandled_rejections: true,
