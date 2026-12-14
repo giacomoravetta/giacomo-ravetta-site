@@ -6,3 +6,8 @@
 /it/giacomo-ravetta.vcf
   Content-Type: text/vcard; charset=utf-8
   X-Robots-Tag: noindex
+# Tell browsers and Google that this host is https only. On 2026-12-11 Google filed pages as
+# duplicates of their own http:// address; HSTS is one of the signals it reads when choosing
+# between the two. This host only (no includeSubDomains, no preload).
+/*
+  Strict-Transport-Security: max-age=31536000
